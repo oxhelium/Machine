@@ -1,4 +1,4 @@
-deepx-python-sdk==0.2.9
+deepx-python-sdk @ git+https://github.com/deepxfinance/deepx-python-sdk.git@ded1a2b9137d878f894247f20555aad31a9edbe8
 fastapi>=0.115,<1
 uvicorn[standard]>=0.30,<1
 python-dotenv>=1,<2
