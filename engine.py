@@ -436,14 +436,28 @@ class MachineEngine:
             order = orders[0]
             for extra in orders[1:]:
                 await self._cancel_order(market_id, int(extra.order_id))
+            # Turning a pair OFF (or entering low-equity mode) stops its pending
+            # entry as well as future entries; exit management above remains active.
+            if symbol not in self.effective_symbols():
+                await self._cancel_order(market_id, int(order.order_id))
+                self.status[symbol]["state"] = "disabled; pending entry canceled"
+                return
             side_long = bool(order.is_long)
             remain = int(getattr(order, "size_remain", 0))
             if remain <= 0:
                 await self._cancel_order(market_id, int(order.order_id))
                 return
+            # If any entry fill is recorded but the position indexer has not
+            # caught up yet, cancel the remainder and let the next snapshot
+            # supply the actual position quantity before placing its exit.
+            if int(getattr(order, "size_filled", 0)) > 0:
+                await self._cancel_order(market_id, int(order.order_id))
+                self.status[symbol]["state"] = "partial entry; waiting for position snapshot"
+                return
             price = self._price_for(market, mark_raw, side_long, ticks=2)
-            if int(order.price) != price:
-                await self._modify_order(symbol, market, order, side_long, remain, price, False)
+            desired_size = self._entry_size(symbol, market, mark_raw) if self.equity is not None else remain
+            if int(order.price) != price or remain != desired_size:
+                await self._modify_order(symbol, market, order, side_long, desired_size, price, False)
             self.status[symbol]["state"] = "entry order working"
             return
 
