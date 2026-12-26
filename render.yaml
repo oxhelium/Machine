@@ -20,7 +20,5 @@ services:
         sync: false
       - key: WALLET_ADDRESS
         sync: false
-      - key: DASHBOARD_SECRET
-        generateValue: true
       - key: ENABLE_LIVE_TRADING
         value: "true"
