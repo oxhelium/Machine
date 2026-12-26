@@ -1,0 +1,18 @@
+services:
+  machine:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: machine-deepx:latest
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      PORT: "8000"
+      NET: ${NET:-testnet}
+      SUBSTRATE_WS: ${SUBSTRATE_WS:-wss://rpc-testnet.deepx.fi}
+      PRIVATE_KEY: ${PRIVATE_KEY:?Set PRIVATE_KEY in host environment}
+      SUBACCOUNT: ${SUBACCOUNT:?Set SUBACCOUNT in host environment}
+      WALLET_ADDRESS: ${WALLET_ADDRESS:-}
+      DASHBOARD_SECRET: ${DASHBOARD_SECRET:?Set DASHBOARD_SECRET in host environment}
+      ENABLE_LIVE_TRADING: "false"
