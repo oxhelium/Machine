@@ -3,6 +3,7 @@ import asyncio, logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from engine import MachineEngine
 from config import SYMBOLS, MANUAL_RANGES, settings
@@ -17,6 +18,7 @@ async def lifespan(app: FastAPI):
     await engine.stop()
 
 app = FastAPI(title="Machine — DeepX Market Maker", version="0.1.0", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=["https://oxhelium.github.io"], allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 
 class PairControl(BaseModel):
     enabled: bool
@@ -31,6 +33,7 @@ async def healthz():
         "deepx_connected": engine.async_chain is not None,
         "live_trading": engine.live,
         "startup_reconciled": engine.startup_reconciled,
+        "network": settings.net,
     }
 
 @app.get("/", response_class=HTMLResponse)
@@ -48,6 +51,8 @@ async def state():
         "weekly_volume": str(engine.weekly_volume),
         "mode": engine.effective_mode() if engine.equity is not None else "WAITING",
         "live_trading": engine.live,
+        "deepx_connected": engine.async_chain is not None,
+        "startup_reconciled": engine.startup_reconciled,
         "pairs": {s: {"enabled":engine.enabled[s], **engine.status[s]} for s in SYMBOLS},
         "logs": list(reversed(engine.logs[-50:])),
         "ranges": [{"low":a,"high":b} for a,b in MANUAL_RANGES],
