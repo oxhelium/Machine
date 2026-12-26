@@ -34,7 +34,7 @@ async def healthz():
         "network": settings.net,
     }
 
-@app.get("/", response_class=HTMLResponse)
+@app.get("/")
 async def dashboard():
     from pathlib import Path
     return FileResponse(Path(__file__).with_name("index.html"), media_type="text/html")
