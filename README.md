@@ -1,14 +1,16 @@
-# Machine — DeepX independent market-making workers
+# Machine — DeepX automatic market-making workers
 
-A FastAPI dashboard and eight independent DeepX market-worker foundations. **This first commit is not yet a complete live trading bot:** order-entry/close/modify execution is intentionally fail-closed pending verification of the account-specific portfolio, open-order, position and market precision payloads.
+The web process starts the DeepX engine automatically from FastAPI lifespan. With valid host secrets, the engine connects, resolves the eight configured perpetual markets, cancels all active perpetual orders in the subaccount, manages existing positions to closure, verifies all eight markets are flat, and then starts new entries. Eight independent workers continue exit management even when a pair is switched OFF.
 
-## Important safety defaults
-- Trading is **disabled** until `ENABLE_LIVE_TRADING=true`.
-- The bot refuses to trade if equity cannot be read as an explicit `accountEquity` or reconstructed from a complete, documented portfolio component set. Missing fields are never treated as zero.
-- Market IDs, tick size, step size, minimum quantity and prices are resolved from DeepX API/SDK data at runtime. There are no guessed market-spec fallbacks.
-- Every worker owns its own market loop, error boundary and market state. A slow response for one symbol does not hold up the other seven. The current worker reconciles read-only data; it does not submit trading orders yet.
-- SDK transaction submission uses the shared asynchronous SDK client (which coordinates timestamp nonces and transaction tracking). Atomic order modification is exposed by the synchronous SDK; each worker gets its own sync client and uses a process-wide millisecond nonce allocator that locks only for nonce allocation, never during network I/O.
-- A Maker-only mode uses `post_only=1`. Maker orders can remain unfilled; no software can guarantee fills or instant closes.
+**Automatic live execution is enabled by default** (`ENABLE_LIVE_TRADING=true`). The default network remains DeepX testnet. Set runtime secrets in the host's secret manager; never commit private keys. Set `NET` and `SUBSTRATE_WS` explicitly if choosing another network.
+
+## Execution rules
+- Equity >= $500: eight symbols, random entry notional within the selected range (default $2,000–$2,250), maker-only `post_only=1`.
+- Equity < $500: SOL, BTC, ETH, GOLD only; equal target notional per pair = equity × 25 × 90% / 4; `post_only=0`.
+- Entries and modifications are kept within three ticks of the latest mark; initial target is two ticks away. Position exits use the actual current position quantity and a reduce-only order.
+- Partial entry: cancel remaining same-side entry quantity after a position is detected; close the actual live position size. Partial close: re-read the actual position and atomically modify the remaining close order.
+- Atomic modification uses the pinned SDK's synchronous `ChainClient.perp_market.modify_order`; placement/cancellation use the async client.
+- Startup clears all active perp orders in the account before any fresh entries. It then closes positions on the eight configured markets and does not start entries until those markets are verified flat.
 
 ## Supported symbols
 BTC, ETH, SOL, DOGE, HYPE, SUI, ZEC, GOLD. Perpetual market IDs are discovered from the SDK's `MarketResolver` / `/v1/perp/markets` endpoint. The app will show a symbol as unavailable rather than inventing an ID.
@@ -38,9 +40,8 @@ The repository is host-independent: `Dockerfile` is the primary deployment forma
 
 The `/healthz` endpoint is a process-liveness check, not proof that DeepX is connected or trading is safe. The app retries DeepX connection failures with 1–30 second backoff, but cannot restart a machine after a host-level outage. Configure the host's restart policy; no app can guarantee recovery within exactly three seconds because scheduling, image startup, network readiness and provider outages are outside its control. Never put a private key in Git, Docker build arguments, or frontend code.
 
-### Startup exposure recovery status
-
-The required startup sequence is: discover **all** account open orders and positions (including manually-created and legacy-bot exposure), cancel pending orders, close actual filled position quantities, handle partial fills, and verify the account is flat before enabling new entries. This release still runs read-only and fails closed: the account-specific response schema and integer size/price scaling have not yet been validated, so it does **not** claim to close exposure or enable live trading. Do not deploy this scaffold as a live trading bot until the redacted testnet snapshot has been reviewed and the close/reconcile adapter and tests have been completed.
+### Startup recovery
+On every process start or reconnect, all active perpetual orders in the subaccount are canceled. Existing positions on the eight configured markets are managed with reduce-only exit orders using actual position quantities. New entries remain blocked until all eight markets are confirmed flat. If market discovery, account equity, or a chain operation fails, workers retry; missing equity blocks new entries but does not disable exit management.
 
 ## Configuration
 See [`.env.example`](.env.example). Private keys belong only in the local ignored `.env` file or a secret manager. Do not paste secrets into GitHub, chat, logs, or dashboard HTML.
@@ -52,10 +53,8 @@ See [`.env.example`](.env.example). Private keys belong only in the local ignore
 - Latest 50 logs; dashboard controls remain fixed while logs scroll
 - Weekly boundary: Monday 06:00 Asia/Dhaka (UTC+6); closed-week snapshots are persisted locally
 
-## Current execution status (important)\n\nThis commit is a **read-only, fail-closed scaffold**, not a live trading release. Order placement and modification are deliberately disabled until the exact account portfolio/open-order/position payloads and market metadata for this subaccount are inspected. Setting `ENABLE_LIVE_TRADING=true` does not enable orders in this version.\n\nTo collect a redacted read-only schema snapshot from Termux, configure `SUBACCOUNT` (and optionally `WALLET_ADDRESS`) in your local `.env`, then run `python tools/inspect_testnet.py`. It creates `deepx_testnet_snapshot.json`. The collector does not load or print your private key and redacts wallet/subaccount addresses. Send that JSON after checking it contains no personal data you do not wish to share.\n\n## Execution notes
-The project uses the official `deepx-python-sdk` package and SDK APIs. In the SDK, async perp methods expose `place_order` and `cancel_order`; atomic `modify_order` is on the synchronous `ChainClient.perp_market` surface. The exact method boundary is documented in [docs/SDK_API_AUDIT.md](docs/SDK_API_AUDIT.md). The live execution adapter is not enabled in this commit. Do not turn on live trading expecting orders to be sent.
-
-Low-equity mode (< $500) overrides dashboard pair/range controls and enables SOL, BTC, ETH and GOLD only. It computes a target allocation as equity × 25 × 0.90 / 4, subject to actual market limits and available margin. The bot does not force leverage above market/account caps.
+## Execution status
+This repository now includes live order placement, atomic modification, startup order cleanup, position exit management and automatic host startup. Deploying requires valid runtime secrets. The default network is testnet. GitHub Actions checks code only; it does not submit trades or guarantee fills.
 
 ## Verification
 Run `python -m compileall .` and `pytest -q`. This repository does not contain credentials and has not been used to submit live orders. Live execution remains disabled pending the redacted account schema snapshot. Before implementing/enabling the execution adapter, capture redacted read-only testnet responses for portfolio, market metadata, open orders and positions; never share private keys or full wallet secrets.
