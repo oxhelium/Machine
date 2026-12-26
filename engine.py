@@ -36,7 +36,7 @@ class MachineEngine:
         self.total_volume: Decimal | None = None
         self.weekly_volume: Decimal | None = None
         self.quota: dict[str, Any] = {}
-        self.live = settings.enable_live_trading
+        self.live = False  # Fail-closed until account schemas are validated.
 
     def add_log(self, level: str, symbol: str, message: str) -> None:
         item = {"time": time.strftime("%H:%M:%S"), "level": level, "symbol": symbol, "message": message}
@@ -50,7 +50,7 @@ class MachineEngine:
             return
         if not self.wallet:
             self.wallet = Account.from_key(settings.private_key).address
-        self.api = dx.ApiClient(net=settings.net, private_key=settings.private_key)
+        self.api = dx.ApiClient(net=settings.net, private_key=settings.private_key, timeout=int(settings.api_timeout))
         self.async_chain = dx.AsyncChainClient(
             net=settings.net, substrate_ws=settings.substrate_ws,
             private_key=settings.private_key, subaccount=settings.subaccount,
@@ -65,7 +65,7 @@ class MachineEngine:
             )
             self.workers[symbol] = asyncio.create_task(self._worker_guard(symbol), name=f"worker-{symbol}")
         asyncio.create_task(self.account_loop(), name="account-loop")
-        self.add_log("INFO","SYSTEM",f"Connected to DeepX {settings.net}; live trading={'ON' if self.live else 'OFF'}.")
+        self.add_log("WARNING","SYSTEM",f"Connected to DeepX {settings.net}; READ-ONLY MODE. Live order execution is disabled pending account schema validation.")
 
     async def stop(self) -> None:
         self._stop.set()
@@ -157,33 +157,35 @@ class MachineEngine:
             await asyncio.sleep(1)
             return
         # Discover market metadata from official API. No hard-coded market IDs or tick sizes.
-        market = await asyncio.to_thread(self.api.v1.perp.market, symbol=symbol)
-        market = market.get("data", market) if isinstance(market,dict) else market
-        if not isinstance(market,dict): raise ValueError("Market metadata response is not an object")
-        market_id = market.get("marketId", market.get("market_id", market.get("id")))
-        tick = market.get("tickSize", market.get("tick_size"))
-        step = market.get("stepSize", market.get("step_size"))
-        min_qty = market.get("minQty", market.get("min_qty", market.get("minOrderSize", market.get("min_order_size"))))
-        if None in (market_id,tick,step,min_qty) or Decimal(str(tick)) <= 0 or Decimal(str(step)) <= 0:
-            raise ValueError("Market metadata lacks marketId/tickSize/stepSize/minQty; trading paused")
-        self.status[symbol].update({"state":"ready","market_id":int(market_id),"tick_size":str(tick),"mark_price":market.get("markPrice",market.get("mark_price"))})
-        # The cycle is deliberately non-blocking across markets. Actual order lifecycle
-        # reconciliation and modify/partial-fill actions are isolated to this worker.
-        await self._manage_symbol(symbol, int(market_id), Decimal(str(tick)), Decimal(str(step)), Decimal(str(min_qty)), market)
+        market = await asyncio.to_thread(self.sync_clients[symbol].perp_market.perp_markets, symbol=symbol)
+        market_id = int(market.id)
+        tick = Decimal(str(market.order_spec.tick_size))
+        step = Decimal(str(market.order_spec.step_size))
+        min_qty = Decimal(str(market.order_spec.min_order_size))
+        if tick <= 0 or step <= 0 or min_qty <= 0:
+            raise ValueError("SDK returned invalid on-chain order specification; trading paused")
+        self.status[symbol].update({"state":"read_only","market_id":market_id,"tick_size":str(tick),"step_size":str(step),"min_order_size":str(min_qty),"mark_price_raw":str(market.mark_price),"base_decimal":market.base_decimal})
+        # Typed SDK market data avoids guessing REST JSON field names. Execution remains disabled.
+        await self._manage_symbol(symbol, market_id, tick, step, min_qty, market)
 
     async def _manage_symbol(self, symbol: str, market_id: int, tick: Decimal, step: Decimal, min_qty: Decimal, market: dict[str,Any]) -> None:
         # Pull the authoritative open orders and positions through SDK REST methods.
-        orders, positions = await asyncio.gather(
-            asyncio.to_thread(self.api.v1.account.subaccount_perp_open_orders, address=settings.subaccount, symbol=symbol),
-            asyncio.to_thread(self.api.v1.account.subaccount_perp_positions, address=settings.subaccount, symbol=symbol),
+        positions, active_orders = await asyncio.gather(
+            asyncio.to_thread(self.sync_clients[symbol].perp_market.user_perp_positions, user=settings.subaccount, market_ids=[market_id]),
+            asyncio.to_thread(self.sync_clients[symbol].perp_market.user_active_orders, user=settings.subaccount),
         )
-        self.status[symbol]["open_orders"] = orders.get("data",orders) if isinstance(orders,dict) else orders
-        self.status[symbol]["positions"] = positions.get("data",positions) if isinstance(positions,dict) else positions
+        self.status[symbol]["positions"] = [p.__dict__ for p in positions if int(p.market_id) == market_id]
+        relevant = [o for o in active_orders if int(o.market_id) == market_id]
+        details = await asyncio.gather(*[
+            asyncio.to_thread(self.sync_clients[symbol].perp_market.order_info, user=settings.subaccount, order_id=int(o.order_id))
+            for o in relevant
+        ])
+        self.status[symbol]["open_orders"] = [o.__dict__ for o in details]
         # Never submit an entry while an existing position/order is unresolved.
         # The next implementation stage wires the SDK's atomic modify_order() lifecycle
         # to the exact response schema returned by this account's live API.
         if not self.live:
-            self.status[symbol]["state"] = "ready (live disabled)"
+            self.status[symbol]["state"] = "read-only; execution disabled"
             return
         self.status[symbol]["state"] = "reconciled; waiting for validated execution adapter"
         # Fail closed until live order/position response shapes and market-specific
