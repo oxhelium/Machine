@@ -242,7 +242,7 @@ class MachineEngine:
                 "market_id": int(market.id), "tick_size": str(spec.tick_size),
                 "step_size": str(spec.step_size), "min_order_size": str(spec.min_order_size),
                 "base_decimal": int(market.base_decimal),
-                "quote_decimal": int(market.quote_decimal),
+                "quote_decimal": int(quote_decimal),
             })
 
     async def _positions_orders(self, symbol: str, market_id: int):
@@ -307,7 +307,8 @@ class MachineEngine:
             cents = random.randint(int(self.range_min * 100), int(self.range_max * 100))
             notional = Decimal(cents) / Decimal(100)
         base_dec = int(market.base_decimal)
-        quote_dec = int(market.quote_decimal)
+        quote_decimal = getattr(market, "quote_decimal", None)
+        quote_dec = int(QUOTE_DECIMALS if quote_decimal is None else quote_decimal)
         mark = Decimal(int(mark_raw)) / (Decimal(10) ** quote_dec)
         if mark <= 0:
             raise ValueError(f"{symbol}: invalid mark price")
