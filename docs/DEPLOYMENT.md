@@ -1,32 +1,37 @@
-# Deployment guide
+# Host-independent deployment
 
-## Portable Docker deployment
+## Automatic startup and restart
 
-Any host that runs Docker can build this repository's `Dockerfile`. Configure the container with a persistent volume mounted at `/var/data` if the accounting implementation is configured to store data there. Set secrets as runtime environment variables; never bake them into the image.
+The app uses FastAPI's lifespan hook. Every time the web process boots, it starts the MachineEngine supervisor automatically. With valid runtime secrets, the supervisor connects to DeepX, creates eight independent symbol workers, and starts the account refresh loop. If the DeepX RPC is temporarily unavailable during startup, connection is retried with exponential backoff (1, 2, 4 ... up to 30 seconds). If the hosting platform restarts the process, FastAPI lifespan runs again and the supervisor starts again.
 
-Recommended container policy:
+The app does not need a particular hosting vendor. Choose any host that supports either Docker or a Procfile web process, attach this GitHub repository, and enable deploy-on-push from `main`. Supply secrets through the host's secret/environment-variable interface. A one-time provider authorization is required to connect GitHub; it cannot be automated generically from repository code.
+
+## Docker (portable default)
 
 ```sh
 docker build -t machine-deepx .
-docker run -d --name machine-deepx \\
-  --restart unless-stopped \\
-  -p 8000:8000 \\
-  -e NET=testnet \\
-  -e SUBSTRATE_WS=wss://rpc-testnet.deepx.fi \\
-  -e PRIVATE_KEY='SET_IN_HOST_SECRET_STORE' \\
-  -e SUBACCOUNT='SET_IN_HOST_SECRET_STORE' \\
-  -e DASHBOARD_SECRET='SET_A_LONG_RANDOM_SECRET' \\
-  -e ENABLE_LIVE_TRADING=false \\
+docker run -d --name machine-deepx \
+  --restart unless-stopped \
+  -p 8000:8000 \
+  -e PORT=8000 \
+  -e NET=testnet \
+  -e SUBSTRATE_WS=wss://rpc-testnet.deepx.fi \
+  -e PRIVATE_KEY='SET_IN_HOST_SECRET_STORE' \
+  -e SUBACCOUNT='SET_IN_HOST_SECRET_STORE' \
+  -e DASHBOARD_SECRET='SET_A_LONG_RANDOM_SECRET' \
+  -e ENABLE_LIVE_TRADING=false \
   machine-deepx
 ```
 
-Replace the placeholder secret values in the host's secret manager, not in source control. The example intentionally keeps trading disabled.
+Or use the portable `docker-compose.yml` example. Replace placeholders in the host's secret manager, not in source control.
 
-## Provider templates
+## Procfile hosts
 
-- Render: use the repository Blueprint `render.yaml`; connect GitHub and select this repository. Auto-deploy from `main` is enabled in the template. Use an always-on paid service; a sleeping free service is not suitable for a trading process.
-- Railway: connect the GitHub repository, set variables/secrets, and enable deployment on pushes to `main`. The template builds the Dockerfile and restarts on process failure.
-- Fly.io: deploy using `fly.toml` and set `PRIVATE_KEY`, `SUBACCOUNT`, and `DASHBOARD_SECRET` with `fly secrets set`. Configure a GitHub deploy integration or workflow with a protected Fly API token.
+The repository's `Procfile` declares a `web` process using Uvicorn and the host-provided `$PORT`. Set the same environment variables/secrets in the host dashboard. The app's startup supervisor runs from the application lifespan; no separate worker command is needed for this scaffold.
+
+## Optional provider templates
+
+`render.yaml`, `railway.json`, and `fly.toml` are convenience examples only. They are not required, and the application does not depend on those vendors.
 
 ## Recovery timing and safety
 
