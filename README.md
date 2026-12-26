@@ -30,14 +30,13 @@ Open `http://127.0.0.1:8000`.
 
 ## Deployment (GitHub auto-deploy)
 
-The repository includes a portable Dockerfile plus provider templates for Render, Railway and Fly.io. Connect this GitHub repository in your chosen host and enable automatic deploys from `main`; subsequent pushes will trigger builds/deploys. No single repository file can connect or authorize every hosting provider automatically: each provider requires a one-time GitHub authorization and secret setup in its dashboard.
+The repository is host-independent: `Dockerfile` is the primary deployment format and `Procfile` supports hosts that launch web processes from a Procfile. The application lifespan starts the worker supervisor automatically on every process boot. If the DeepX RPC connection is unavailable at boot, the supervisor retries with backoff; if the host restarts the process, the same startup path runs again. For Docker hosts, use `docker-compose.yml` or `docker run --restart unless-stopped`. Connect this GitHub repository to any compatible host and enable deploy-on-push from `main`. A one-time GitHub authorization and runtime secret configuration are still required in that host's dashboard; no repository can authorize an arbitrary provider by itself.
 
-- **Render:** create a Blueprint from this repository using `render.yaml`. The template uses a paid always-on Starter web service; the free tier can sleep and is unsuitable for a continuously running trading worker. Set `PRIVATE_KEY`, `SUBACCOUNT`, and a strong `DASHBOARD_SECRET` as secret environment variables in Render before expecting the SDK connection to work.
-- **Railway:** create a project from the GitHub repo; `railway.json` selects the Dockerfile and configures restart-on-failure. Add the same secrets in Railway Variables and enable deploy-on-push for `main`.
-- **Fly.io:** launch from the repository with `fly.toml` and the Dockerfile; set secrets with `fly secrets set`. Deploy on pushes using the provider's GitHub integration or a GitHub Actions deploy workflow with a Fly token stored as a repository secret.
-- **Other Docker hosts:** build the included Dockerfile and run with `--restart unless-stopped`; provide secrets as environment variables. Persistent storage should be mounted at `/var/data` before enabling persistent accounting.
+- **Any Docker-capable host:** build the included Dockerfile, expose the assigned `PORT` (default 8000), set secrets as runtime environment variables, and enable the host's restart-on-failure/always policy. `docker-compose.yml` is a portable example.
+- **Procfile-based hosts:** use the included `web` process declaration and set `PORT`, `PRIVATE_KEY`, `SUBACCOUNT`, `SUBSTRATE_WS`, and other required environment variables.
+- Optional provider examples remain in `render.yaml`, `railway.json`, and `fly.toml`; they are not required and do not limit which host can run the app.
 
-The `/healthz` endpoint is a process-liveness check, not proof that DeepX is connected or trading is safe. A host may restart a crashed process, but neither Docker nor a hosting provider can guarantee recovery within exactly three seconds: scheduling, image startup, network readiness and provider outages are outside the app's control. Use an always-on plan and the provider's restart policy. Never put a private key in Git, Docker build arguments, or frontend code.
+The `/healthz` endpoint is a process-liveness check, not proof that DeepX is connected or trading is safe. The app retries DeepX connection failures with 1–30 second backoff, but cannot restart a machine after a host-level outage. Configure the host's restart policy; no app can guarantee recovery within exactly three seconds because scheduling, image startup, network readiness and provider outages are outside its control. Never put a private key in Git, Docker build arguments, or frontend code.
 
 ### Startup exposure recovery status
 
