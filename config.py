@@ -38,6 +38,5 @@ class Settings:
     weekly_timezone: str = os.getenv("WEEKLY_TIMEZONE", "Asia/Dhaka")
     weekly_start_weekday: int = int(os.getenv("WEEKLY_START_WEEKDAY", "0"))
     weekly_start_hour: int = int(os.getenv("WEEKLY_START_HOUR", "6"))
-    dashboard_secret: str = os.getenv("DASHBOARD_SECRET", "change-me")
 
 settings = Settings()
