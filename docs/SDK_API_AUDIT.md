@@ -34,3 +34,30 @@ Official source: https://github.com/deepxfinance/deepx-python-sdk
 - The live transaction behavior of this strategy, partial fills, and modify rejection/recovery.
 
 These account-dependent items require a redacted testnet read-only snapshot before enabling order execution. No credentials are required for that snapshot; remove wallet addresses, IDs and any secrets before sharing.
+
+
+## Cross-repository comparison (2026-12-26)
+
+Reviewed the current default-branch trees and the main bot sources in:
+- `oxhelium/Owner1` — `bot_tick1.py`
+- `oxhelium/Owner2` — `bot_tick1.py`
+- `oxhelium/Owner3` — `bot_tick1.py`
+- `oxhelium/Owner4` — `bot_tick1.py`
+- `oxhelium/ChatGPT` — `bot_tick1.py`, `bot.py`, `config.py`, `stats.py`
+
+Owner1–Owner3 share substantially similar TICK-1 code: hard-coded market IDs, market-spec discovery through `perp_markets(market_id=...)`, and legacy tracked-order state. Their order lifecycle is not a safe template for global account reconciliation: tracked local order IDs do not prove that all account orders/positions (including manually created or prior-session exposure) have been reconciled. Owner4 contains a later, materially different modification path; the inspected helper passes `post_only=0` to `modify_order`. That conflicts with the high-equity maker-only rule and must not be copied into the high-equity execution path. The ChatGPT repository contains both legacy TICK-1 and PCT-era bot/config/dashboard files; it is a source of prior requirements and UI patterns, not proof that all execution edge cases are solved.
+
+The current Machine engine intentionally uses SDK-returned market metadata and reads typed positions/orders. It is not safe to turn on execution by simply setting `ENABLE_LIVE_TRADING`: the engine still has no implemented global startup reconciliation, actual-quantity close lifecycle, or validated atomic-modify adapter. The older repositories do not supply a complete implementation of those account-wide guarantees.
+
+## Exact SDK data shapes confirmed from pinned source
+
+The pinned SDK defines:
+- `PerpPositionInfo`: `market_id`, `is_long`, `base_asset_amount`, `entry_price`, `leverage`, `realized_pnl`, `funding_payment`, `owner`, and related fields.
+- `ActiveOrderInfo`: `owner`, `market_id`, `order_side`, `order_type`, `order_id`, `price`, `created_at`.
+- `PerpOrderInfo`: `order_id`, `owner`, `market_id`, `is_long`, `size`, `price`, `order_type`.
+- `PerpMarketInfo`: `id`, `base_symbol`, `base_decimal`, `mark_price`, `oracle_price`, and `order_spec`; `quote_decimal` is optional.
+- `PerpOrderSpec` inherits `min_order_size`, `tick_size`, `step_size`, and optional `min_notional`.
+
+The SDK's documented atomic perp modify is on the synchronous `ChainClient.perp_market.modify_order(...)` surface, not the async perp client used for latency-sensitive `place_order/cancel_order`. Its `new_total_quantity` is the total target quantity including already-filled size; the SDK submits only the remaining amount. The old order survives if the new order fails admission. A successful modify returns a new order ID and the canceled old ID. This must be reflected in state tracking; treating the old ID as current is incorrect.
+
+**Important limitation:** these are SDK type definitions, not a substitute for an actual redacted testnet snapshot of this user's subaccount. The SDK's integer fields still require market-specific conversion rules and observed account data before any live order sizing or reconciliation can be enabled.
