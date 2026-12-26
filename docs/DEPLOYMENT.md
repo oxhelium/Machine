@@ -19,7 +19,7 @@ docker run -d --name machine-deepx \
   -e PRIVATE_KEY='SET_IN_HOST_SECRET_STORE' \
   -e SUBACCOUNT='SET_IN_HOST_SECRET_STORE' \
   -e DASHBOARD_SECRET='SET_A_LONG_RANDOM_SECRET' \
-  -e ENABLE_LIVE_TRADING=false \
+  -e ENABLE_LIVE_TRADING=true \
   machine-deepx
 ```
 
@@ -27,14 +27,14 @@ Or use the portable `docker-compose.yml` example. Replace placeholders in the ho
 
 ## Procfile hosts
 
-The repository's `Procfile` declares a `web` process using Uvicorn and the host-provided `$PORT`. Set the same environment variables/secrets in the host dashboard. The app's startup supervisor runs from the application lifespan; no separate worker command is needed for this scaffold.
+The repository's `Procfile` declares a `web` process using Uvicorn and the host-provided `$PORT`. Set the same environment variables/secrets in the host dashboard. The app's startup supervisor runs from the application lifespan; no separate worker command is needed.
 
 ## Optional provider templates
 
 `render.yaml`, `railway.json`, and `fly.toml` are convenience examples only. They are not required, and the application does not depend on those vendors.
 
-## Recovery timing and safety
+## Live execution and recovery
 
-Restart policies request a restart after process failure. They cannot guarantee a three-second recovery: host scheduling, machine provisioning, image pulls, RPC availability, and provider outages affect the actual time. A full machine/host outage cannot be repaired by an application process running on that same failed host.
+Live order execution is enabled by default when the required runtime secrets are present. The default network is testnet. On every start/reconnect, the bot cancels active perpetual orders across the subaccount, manages positions on BTC, ETH, SOL, DOGE, HYPE, SUI, ZEC and GOLD using reduce-only exits sized from the actual position, and only enables fresh entries after all eight markets are confirmed flat. Eight independent workers then manage entries, partial fills, closes and atomic modifications.
 
-The health check only verifies that the HTTP process responds. It does not imply DeepX connectivity, account reconciliation, or permission to trade. This repository currently keeps live execution disabled. Before live operation, implement and test startup reconciliation across the entire subaccount: fetch all open orders and positions (not only bot-tagged ones), cancel pending orders, close actual filled quantities including partial fills, and verify flat state before any new entry. Do not infer zero exposure from an API error or incomplete response. This requires a reviewed redacted testnet snapshot and verified SDK scaling/schema.
+The host must supply `PRIVATE_KEY`, `SUBACCOUNT`, and (if needed) `SUBSTRATE_WS`, plus a dashboard secret. Never commit private keys. Use a persistent volume if you want local state files to survive host replacement. Host restart policies cannot guarantee a three-second recovery or protect against a provider-wide outage. The health endpoint reports process liveness, not guaranteed order fills.
