@@ -260,6 +260,13 @@ class MachineEngine:
                     return None
                 raise
         details = await asyncio.gather(*[read_detail(int(o.order_id)) for o in active])
+        missing_ids = {int(active[i].order_id) for i, item in enumerate(details) if item is None}
+        if missing_ids:
+            active_again = await asyncio.to_thread(client.user_active_orders, user=settings.subaccount)
+            still_active = {int(o.order_id) for o in active_again if int(o.market_id) == market_id}
+            unresolved = missing_ids.intersection(still_active)
+            if unresolved:
+                raise RuntimeError(f"{symbol}: active order details unresolved for IDs {sorted(unresolved)}")
         return position, [item for item in details if item is not None]
 
     async def _cancel_order(self, market_id: int, order_id: int) -> None:
