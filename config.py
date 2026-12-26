@@ -7,6 +7,9 @@ from dotenv import load_dotenv
 load_dotenv()
 
 SYMBOLS = ("BTC", "ETH", "SOL", "DOGE", "HYPE", "SUI", "ZEC", "GOLD")
+# DeepX testnet perpetual market IDs; use IDs directly to avoid REST symbol alias lookup.
+MARKET_IDS = {"BTC": 2, "ETH": 3, "SOL": 4, "DOGE": 6, "HYPE": 7, "ZEC": 8, "SUI": 9, "GOLD": 10}
+QUOTE_DECIMALS = 6  # USDC quote precision
 LOW_EQUITY_SYMBOLS = ("SOL", "BTC", "ETH", "GOLD")
 MANUAL_RANGES = (
     (1000,1250),(1250,1500),(1500,2000),(2000,2500),(2500,3000),
