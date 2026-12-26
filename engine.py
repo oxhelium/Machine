@@ -86,7 +86,10 @@ class MachineEngine:
                 }
                 self.add_log("INFO","SYSTEM",f"Connected to DeepX {settings.net}; live execution is {'ENABLED' if self.live else 'DISABLED'}.")
                 await self._load_markets()
-                await self._refresh_account_once()
+                try:
+                    await self._refresh_account_once()
+                except Exception as exc:
+                    self.add_log("ERROR","ACCOUNT",f"Initial account refresh failed; exits still run, new entries wait for equity: {type(exc).__name__}: {exc}")
                 if self.live:
                     await self._startup_reconcile()
                 self.workers = {
@@ -216,7 +219,11 @@ class MachineEngine:
             raise ValueError("SDK returned invalid on-chain order specification; trading paused")
         self.status[symbol].update({"state":"read_only","market_id":market_id,"tick_size":str(tick),"step_size":str(step),"min_order_size":str(min_qty),"mark_price_raw":str(market.mark_price),"base_decimal":market.base_decimal})
         # Typed SDK market data avoids guessing REST JSON field names. Execution remains disabled.
-        await self._manage_symbol(symbol, market_id, tick, step, min_qty, market)
+        mark_raw = await asyncio.to_thread(
+            self.sync_clients[symbol].perp_market.mark_price_for, market_id=market_id
+        )
+        self.status[symbol]["mark_price_raw"] = str(mark_raw)
+        await self._manage_symbol(symbol, market_id, tick, step, min_qty, market, int(mark_raw))
 
     async def _load_markets(self) -> None:
         for symbol in SYMBOLS:
@@ -226,7 +233,8 @@ class MachineEngine:
             spec = market.order_spec
             if int(spec.tick_size) <= 0 or int(spec.step_size) <= 0 or int(spec.min_order_size) <= 0:
                 raise ValueError(f"{symbol}: invalid market tick/step/minimum")
-            if not getattr(market, "quote_decimal", None) and market.quote_decimal != 0:
+            quote_decimal = getattr(market, "quote_decimal", None)
+            if quote_decimal is None:
                 raise ValueError(f"{symbol}: quote_decimal missing; cannot calculate exact order size")
             self.market_cache[symbol] = market
             self.status[symbol].update({
@@ -257,15 +265,14 @@ class MachineEngine:
         await pending.executed()
 
     def _post_only(self) -> int:
-        return 1 if self.effective_mode() == "HIGH" else 0
+        return int(settings.high_post_only) if self.effective_mode() == "HIGH" else 0
 
     @staticmethod
     def _side(order) -> bool:
         return bool(order.is_long)
 
-    def _price_for(self, market, side_long: bool, ticks: int = 2) -> int:
+    def _price_for(self, market, mark: int, side_long: bool, ticks: int = 2) -> int:
         tick = int(market.order_spec.tick_size)
-        mark = int(market.mark_price)
         if tick <= 0 or mark <= 0:
             raise ValueError("Invalid mark price/tick")
         if side_long:
@@ -367,7 +374,7 @@ class MachineEngine:
             return True
 
     async def _manage_symbol(self, symbol: str, market_id: int, tick: Decimal,
-                             step: Decimal, min_qty: Decimal, market: Any) -> None:
+                             step: Decimal, min_qty: Decimal, market: Any, mark_raw: int) -> None:
         position, orders = await self._positions_orders(symbol, market_id)
         self.status[symbol]["positions"] = [position.__dict__] if position else []
         self.status[symbol]["open_orders"] = [o.__dict__ for o in orders]
@@ -393,7 +400,7 @@ class MachineEngine:
             close_orders = [o for o in orders if bool(o.is_long) == close_side]
             for extra in close_orders[1:]:
                 await self._cancel_order(market_id, int(extra.order_id))
-            price = self._price_for(market, close_side, ticks=1)
+            price = self._price_for(market, mark_raw, close_side, ticks=1)
             if close_orders:
                 order = close_orders[0]
                 remain = int(getattr(order, "size_remain", 0))
@@ -425,7 +432,7 @@ class MachineEngine:
             if remain <= 0:
                 await self._cancel_order(market_id, int(order.order_id))
                 return
-            price = self._price_for(market, side_long, ticks=2)
+            price = self._price_for(market, mark_raw, side_long, ticks=2)
             if int(order.price) != price:
                 await self._modify_order(symbol, market, order, side_long, remain, price, False)
             self.status[symbol]["state"] = "entry order working"
