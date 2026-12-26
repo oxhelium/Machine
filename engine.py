@@ -31,6 +31,9 @@ class MachineEngine:
         self.logs: list[dict[str, str]] = []
         self.nonces = NonceAllocator()
         self._stop = asyncio.Event()
+        self._supervisor: asyncio.Task | None = None
+        self._account_task: asyncio.Task | None = None
+        self._started = False
         self.wallet = settings.wallet_address
         self.equity: Decimal | None = None
         self.total_volume: Decimal | None = None
@@ -45,38 +48,77 @@ class MachineEngine:
         getattr(log, level.lower() if level.lower() in ("info","warning","error") else "info")("%s %s %s", symbol, level, message)
 
     async def start(self) -> None:
+        """Start the host-independent supervisor; it retries RPC connection after boot/restart."""
+        if self._started:
+            return
+        self._started = True
         if not settings.private_key or not settings.subaccount:
-            self.add_log("WARNING","SYSTEM","Set PRIVATE_KEY and SUBACCOUNT in local .env before connecting.")
+            self.add_log("WARNING","SYSTEM","Worker supervisor started but PRIVATE_KEY/SUBACCOUNT are missing; configure host secrets to connect.")
             return
         if not self.wallet:
             self.wallet = Account.from_key(settings.private_key).address
-        self.api = dx.ApiClient(net=settings.net, private_key=settings.private_key, timeout=int(settings.api_timeout))
-        self.async_chain = dx.AsyncChainClient(
-            net=settings.net, substrate_ws=settings.substrate_ws,
-            private_key=settings.private_key, subaccount=settings.subaccount,
-        )
-        await self.async_chain.connect()
-        for symbol in SYMBOLS:
-            # Separate sync ChainClient per market; nonce allocator prevents collisions across these clients.
-            self.sync_clients[symbol] = dx.ChainClient(
-                net=settings.net, substrate_ws=settings.substrate_ws,
-                private_key=settings.private_key, subaccount=settings.subaccount,
-                wait_for_finalized=False,
-            )
-            self.workers[symbol] = asyncio.create_task(self._worker_guard(symbol), name=f"worker-{symbol}")
-        asyncio.create_task(self.account_loop(), name="account-loop")
-        self.add_log("WARNING","SYSTEM",f"Connected to DeepX {settings.net}; READ-ONLY MODE. Live order execution is disabled pending account schema validation.")
+        self._supervisor = asyncio.create_task(self._supervise(), name="machine-supervisor")
+        self.add_log("INFO","SYSTEM","Automatic worker supervisor started; reconnect is enabled.")
+
+    async def _supervise(self) -> None:
+        delay = 1.0
+        while not self._stop.is_set():
+            try:
+                self.api = dx.ApiClient(net=settings.net, private_key=settings.private_key, timeout=int(settings.api_timeout))
+                self.async_chain = dx.AsyncChainClient(
+                    net=settings.net, substrate_ws=settings.substrate_ws,
+                    private_key=settings.private_key, subaccount=settings.subaccount,
+                )
+                await self.async_chain.connect()
+                self.sync_clients = {
+                    symbol: dx.ChainClient(
+                        net=settings.net, substrate_ws=settings.substrate_ws,
+                        private_key=settings.private_key, subaccount=settings.subaccount,
+                        wait_for_finalized=False,
+                    )
+                    for symbol in SYMBOLS
+                }
+                self.add_log("WARNING","SYSTEM",f"Connected to DeepX {settings.net}; READ-ONLY MODE. Live order execution remains disabled.")
+                self.workers = {
+                    symbol: asyncio.create_task(self._worker_guard(symbol), name=f"worker-{symbol}")
+                    for symbol in SYMBOLS
+                }
+                self._account_task = asyncio.create_task(self.account_loop(), name="account-loop")
+                delay = 1.0
+                await asyncio.gather(*self.workers.values(), self._account_task)
+                if not self._stop.is_set():
+                    raise RuntimeError("Worker session ended unexpectedly")
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                self.add_log("ERROR","SYSTEM",f"Connection/session failed; retrying in {delay:g}s: {type(exc).__name__}: {exc}")
+            finally:
+                for task in self.workers.values():
+                    if not task.done():
+                        task.cancel()
+                if self._account_task and not self._account_task.done():
+                    self._account_task.cancel()
+                await asyncio.gather(*self.workers.values(), *( [self._account_task] if self._account_task else []), return_exceptions=True)
+                self.workers.clear()
+                self._account_task = None
+                for client in self.sync_clients.values():
+                    try: client.close()
+                    except Exception: pass
+                self.sync_clients.clear()
+                if self.async_chain:
+                    try: await self.async_chain.close()
+                    except Exception: pass
+                self.async_chain = None
+            if not self._stop.is_set():
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, 30.0)
 
     async def stop(self) -> None:
         self._stop.set()
-        for task in self.workers.values():
-            task.cancel()
-        await asyncio.gather(*self.workers.values(), return_exceptions=True)
-        if self.async_chain:
-            await self.async_chain.close()
-        for client in self.sync_clients.values():
-            try: client.close()
-            except Exception: pass
+        if self._supervisor and not self._supervisor.done():
+            self._supervisor.cancel()
+            await asyncio.gather(self._supervisor, return_exceptions=True)
+        self.workers.clear()
 
     def _portfolio(self) -> dict[str, Any]:
         assert self.api
