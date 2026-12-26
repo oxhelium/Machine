@@ -36,9 +36,9 @@ input,select,button{background:#192840;color:#e7edf8;border:1px solid #3a4d6b;bo
 <small>Pair OFF blocks new entries; existing position exits remain managed by the backend. Under $500 equity, backend low-equity rules take precedence.</small></section>
 <section class="card section"><div style="display:flex;justify-content:space-between"><b>Live backend logs</b><small>Last 50 · refresh 2s</small></div><div id="logs" class="logbox">Waiting for backend connection…</div></section>
 <script>
-const symbols=["BTC","ETH","SOL","DOGE","HYPE","SUI","ZEC","GOLD"];let apiBase="",timer=null;
+const symbols=["BTC","ETH","SOL","DOGE","HYPE","SUI","ZEC","GOLD"];const apiBase="";let timer=null;
 const $=id=>document.getElementById(id);
-async function api(path,body){const headers={"Content-Type":"application/json"};if(body)headers["X-Dashboard-Secret"]=$("dashsecret").value;const r=await fetch(apiBase.replace(/\\/$/,"")+path,{method:body?"POST":"GET",headers,body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error(await r.text());return r.json()}
+async function api(path,body){const headers={"Content-Type":"application/json"};const r=await fetch(apiBase+path,{method:body?"POST":"GET",headers,body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error(await r.text());return r.json()}
 function setStatus(label,msg,kind){$("mode").textContent=label;$("notice").textContent=msg;$("notice").className="notice "+(kind||"")}
 async function connect(){const url=$("apiurl").value.trim().replace(/\/$/,"");if(!url){setStatus("BACKEND REQUIRED","Enter your deployed Machine backend URL. No local preview mode is available.","bad");return}apiBase=url;try{const h=await api("/healthz");if(!h.status)throw new Error("Backend health check failed");await refresh();if(timer)clearInterval(timer);timer=setInterval(refresh,2000)}catch(e){apiBase="";setStatus("CONNECTION FAILED",e.message+" — check the backend URL and GitHub Pages CORS allowlist.","bad");$("live").textContent="NOT CONNECTED";}}
 function renderPairs(d){const el=$("pairs");el.replaceChildren();for(const s of symbols){const p=d.pairs[s];const box=document.createElement("div");box.className="pair";const left=document.createElement("div"),name=document.createElement("b"),state=document.createElement("small");name.textContent=s;state.textContent=p.state||"—";left.append(name,state);const c=document.createElement("input");c.type="checkbox";c.className="switch";c.checked=!!p.enabled;c.disabled=d.mode==="LOW";c.onchange=async()=>{c.disabled=true;try{await api("/api/pairs/"+s,{enabled:c.checked})}catch(e){c.checked=!c.checked;alert(e.message)}finally{c.disabled=d.mode==="LOW"}};box.append(left,c);el.append(box)}}
@@ -50,6 +50,6 @@ $("live").textContent=ready?"LIVE · READY":h.live_trading?"LIVE · STARTING":"D
 setStatus(ready?"LIVE TRADING CONNECTED":h.deepx_connected?"DEEPX CONNECTED · RECONCILING":"BACKEND CONNECTED",ready?"DeepX is connected, live execution is enabled, and startup reconciliation is confirmed.":h.deepx_connected?"Backend is connected; wait for account recovery/reconciliation before treating it as ready.":"Backend reached, but DeepX connection is not confirmed.",ready?"good":"");
 renderPairs(d);renderRange(d);$("logs").replaceChildren();for(const x of d.logs){const row=document.createElement("div");row.className="log "+x.level;row.textContent=x.time+" | "+x.level+" | "+x.symbol+" | "+x.message;$("logs").append(row)}
 }catch(e){setStatus("BACKEND LOST","Live backend connection lost: "+e.message,"bad");$("live").textContent="CONNECTION LOST"}}
-$("connect").onclick=connect;$("save").onclick=saveRange;
-const params=new URLSearchParams(location.search);if(params.get("api")){$("apiurl").value=params.get("api");connect()}
+$("save").onclick=saveRange;
+connect();
 </script></body></html>
