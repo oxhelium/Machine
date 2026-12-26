@@ -38,7 +38,7 @@ def main():
       calls["market_"+symbol]=lambda symbol=symbol:api.v1.perp.market(symbol=symbol)
     for name,fn in calls.items():
       try: report["sections"][name]={"ok":True,"data":scrub(fn())}
-      except Exception as exc: report["sections"][name]={"ok":False,"error_type":type(exc).__name__,"error":str(exc)[:500]}
+      except Exception as exc: report["sections"][name]={"ok":False,"error_type":type(exc).__name__,"error":str(scrub(str(exc)))[:500]}
     rendered=json.dumps(report,indent=2,default=str)
     Path("deepx_testnet_snapshot.json").write_text(rendered+"\n")
     print(rendered)
