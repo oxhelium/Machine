@@ -61,3 +61,14 @@ The pinned SDK defines:
 The SDK's documented atomic perp modify is on the synchronous `ChainClient.perp_market.modify_order(...)` surface, not the async perp client used for latency-sensitive `place_order/cancel_order`. Its `new_total_quantity` is the total target quantity including already-filled size; the SDK submits only the remaining amount. The old order survives if the new order fails admission. A successful modify returns a new order ID and the canceled old ID. This must be reflected in state tracking; treating the old ID as current is incorrect.
 
 **Important limitation:** these are SDK type definitions, not a substitute for an actual redacted testnet snapshot of this user's subaccount. The SDK's integer fields still require market-specific conversion rules and observed account data before any live order sizing or reconciliation can be enabled.
+
+
+## DeepX API documentation cross-check
+
+The user's saved DeepX API documentation also confirms the account REST schemas:
+- Open perp position list: array of objects with `symbol`, `subaccount`, `side` (`BUY`/`SELL`), positive base-unit `qty`, `entryPrice`, `effectiveLeverage`, `liqPrice`, `realizedPnl`, `unrealizedPnl`, optional `fundingPayment`, `totalFee`, TP/SL and timestamps. The REST list contains open positions only.
+- Perp order record: `orderId`, `symbol`, `subaccount`, `side`, `type`, `status`, `price`, `qty`, `filledQty`, `filledQuoteQty`, `avgFilledPrice`, `reduceOnly`, `postOnly`, fees, transaction and cancellation metadata. Historical order lists are cursor-paginated with `items`, `nextCursor`, `hasNext`; the active-order endpoint and history endpoint must not be confused.
+- The saved WebSocket documentation specifies that account position subscriptions send a complete initial array snapshot, then incremental single-object updates; an empty initial array means there are no open positions. Position updates with quantity zero indicate closure. Numeric financial values are strings and must be parsed with Decimal, not binary float.
+- The saved docs' SDK examples use base quantity scaling from the market's base decimals and quote price scaling, but market records must remain authoritative; do not globally hard-code a quote decimal when the market object does not provide one.
+
+These documented public schemas narrow the implementation work, but they do not prove the current testnet subaccount is flat or establish that the current engine correctly pages every order-history response. Startup reconciliation must read the full active-order set and every relevant open position, then re-read state after each mutation before enabling fresh entries.
