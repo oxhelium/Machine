@@ -19,8 +19,8 @@ input,select,button{background:#192840;color:#e7edf8;border:1px solid #3a4d6b;bo
 @media(max-width:760px){body{padding:11px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pairs{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:21px}}
 </style></head><body>
 <header><div><h1>Machine <span class="muted">/ DeepX</span></h1><small>Live trading control panel</small></div><span id="mode" class="pill">BACKEND DISCONNECTED</span></header>
-<div id="notice" class="notice bad">Real trading dashboard. Connect your deployed Machine backend. This page does not simulate trades; LIVE status appears only after DeepX connection and startup reconciliation are confirmed.</div>
-<section class="connect"><input id="apiurl" type="url" placeholder="Your deployed Machine backend URL (https://...)"><button id="connect">Connect live backend</button></section>
+<div id="notice" class="notice bad">Real trading dashboard. Connect your deployed Machine backend and dashboard secret. This page does not simulate trades; LIVE status appears only after DeepX connection and startup reconciliation are confirmed.</div>
+<section class="connect"><input id="apiurl" type="url" placeholder="Your deployed Machine backend URL (https://...)"><input id="dashsecret" type="password" placeholder="Dashboard secret (from host environment)"><button id="connect">Connect live backend</button></section>
 <section class="grid section">
 <div class="card"><div class="label">Wallet</div><div id="wallet" class="metric" style="font-size:13px">—</div></div>
 <div class="card"><div class="label">Account Equity (USDC)</div><div id="equity" class="metric">—</div></div>
