@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: machine-deepx
+    runtime: docker
+    plan: starter
+    autoDeploy: true
+    healthCheckPath: /healthz
+    envVars:
+      - key: NET
+        value: testnet
+      - key: SUBSTRATE_WS
+        value: wss://rpc-testnet.deepx.fi
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: 8000
+      - key: PRIVATE_KEY
+        sync: false
+      - key: SUBACCOUNT
+        sync: false
+      - key: WALLET_ADDRESS
+        sync: false
+      - key: DASHBOARD_SECRET
+        generateValue: true
+      - key: ENABLE_LIVE_TRADING
+        value: "false"
