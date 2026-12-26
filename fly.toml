@@ -9,7 +9,7 @@ primary_region = "sin"
   SUBSTRATE_WS = "wss://rpc-testnet.deepx.fi"
   HOST = "0.0.0.0"
   PORT = "8000"
-  ENABLE_LIVE_TRADING = "false"
+  ENABLE_LIVE_TRADING = "true"
 
 [http_service]
   internal_port = 8000
