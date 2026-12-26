@@ -46,6 +46,9 @@ class MachineEngine:
         self.next_side_by_symbol = {s: s in {"BTC", "SOL", "HYPE", "ZEC"} for s in SYMBOLS}
         self._flat_check_lock = asyncio.Lock()
         self._last_flat_check = 0.0
+        # Keep transaction tickets whose outcome is uncertain; never duplicate-submit.
+        self.uncertain_orders: dict[str, Any] = {}
+        self.reconcile_hold_until: dict[str, float] = {}
 
     def add_log(self, level: str, symbol: str, message: str) -> None:
         item = {"time": time.strftime("%H:%M:%S"), "level": level, "symbol": symbol, "message": message}
@@ -202,6 +205,12 @@ class MachineEngine:
                 await asyncio.sleep(min(2.0, settings.poll_seconds * 2))
 
     async def _worker_cycle(self, symbol: str) -> None:
+        if await self._resolve_uncertain_order(symbol):
+            return
+        hold_until = self.reconcile_hold_until.get(symbol, 0.0)
+        if time.monotonic() < hold_until:
+            self.status[symbol]["state"] = "reconciling transaction"
+            return
         if not self.api or not self.async_chain:
             self.status[symbol]["state"] = "not_configured"
             await asyncio.sleep(1)
@@ -217,7 +226,7 @@ class MachineEngine:
         min_qty = Decimal(str(market.order_spec.min_order_size))
         if tick <= 0 or step <= 0 or min_qty <= 0:
             raise ValueError("SDK returned invalid on-chain order specification; trading paused")
-        self.status[symbol].update({"state":"starting","market_id":market_id,"tick_size":str(tick),"step_size":str(step),"min_order_size":str(min_qty),"mark_price_raw":str(market.mark_price),"base_decimal":market.base_decimal})
+        self.status[symbol].update({"state":"running","market_id":market_id,"tick_size":str(tick),"step_size":str(step),"min_order_size":str(min_qty),"mark_price_raw":str(market.mark_price),"base_decimal":market.base_decimal})
         mark_raw = await asyncio.to_thread(
             self.sync_clients[symbol].perp_market.mark_price_for, market_id=market_id
         )
@@ -271,11 +280,40 @@ class MachineEngine:
                 raise RuntimeError(f"{symbol}: active order details unresolved for IDs {sorted(unresolved)}")
         return position, [item for item in details if item is not None]
 
+    async def _resolve_uncertain_order(self, symbol: str) -> bool:
+        pending = self.uncertain_orders.get(symbol)
+        if pending is None:
+            return False
+        try:
+            result = await pending.executed(timeout=1.0)
+        except Exception as exc:
+            state = getattr(getattr(pending, "state", None), "value", str(getattr(pending, "state", ""))).lower()
+            if bool(getattr(pending, "safe_to_retry", False)) or state in {"failed", "not_included"}:
+                self.uncertain_orders.pop(symbol, None)
+                self.reconcile_hold_until[symbol] = time.monotonic() + 2.0
+                self.add_log("WARNING", symbol, f"Transaction outcome resolved as {state or 'not submitted'}; rechecking account state before another order.")
+                return True
+            self.status[symbol]["state"] = "transaction pending"
+            self.status[symbol]["last_error"] = f"{type(exc).__name__}: {exc}"
+            return True
+        self.uncertain_orders.pop(symbol, None)
+        self.reconcile_hold_until[symbol] = time.monotonic() + 2.0
+        self.add_log("INFO", symbol, f"Previously timed-out transaction reconciled successfully; account state will be refreshed before another order. Result={result}")
+        return True
+
     async def _cancel_order(self, market_id: int, order_id: int) -> None:
+        symbol = next((s for s in SYMBOLS if MARKET_IDS[s] == int(market_id)), "SYSTEM")
         pending = await self.async_chain.perp_market.cancel_order(
             market_id=int(market_id), order_id=int(order_id), fast_cancel=True
         )
-        await pending.executed()
+        try:
+            await pending.executed()
+        except Exception as exc:
+            tracked = getattr(exc, "pending", None) or pending
+            if not bool(getattr(tracked, "safe_to_retry", False)):
+                self.uncertain_orders[symbol] = tracked
+                self.add_log("ERROR", symbol, f"Cancel outcome uncertain; retry blocked until SDK transaction reconciliation. {type(exc).__name__}: {exc}")
+            raise
 
     def _post_only(self) -> int:
         return int(settings.high_post_only) if self.effective_mode() == "HIGH" else 0
@@ -321,11 +359,23 @@ class MachineEngine:
         return qty
 
     async def _place_order(self, symbol: str, market, side_long: bool, size: int, price: int, closing: bool) -> None:
-        pending = await self.async_chain.perp_market.place_order(
-            market_id=int(market.id), side=side_long, size=int(size), price=int(price),
-            order_type="limit", reduce_only=bool(closing), post_only=self._post_only(),
-        )
-        result = await pending.executed()
+        pending = None
+        try:
+            pending = await self.async_chain.perp_market.place_order(
+                market_id=int(market.id), side=side_long, size=int(size), price=int(price),
+                order_type="limit", reduce_only=bool(closing), post_only=self._post_only(),
+            )
+            result = await pending.executed(timeout=20.0)
+        except Exception as exc:
+            tracked = getattr(exc, "pending", None) or pending
+            if tracked is not None and not bool(getattr(tracked, "safe_to_retry", False)):
+                self.uncertain_orders[symbol] = tracked
+                snap = tracked.snapshot() if callable(getattr(tracked, "snapshot", None)) else None
+                tx_hash = getattr(snap, "tx_hash", None) or getattr(tracked, "tx_hash", "unknown")
+                self.status[symbol]["state"] = "transaction pending"
+                self.add_log("ERROR", symbol, f"Order outcome UNKNOWN; duplicate submission blocked pending reconciliation. tx={tx_hash}; {type(exc).__name__}: {exc}")
+                return
+            raise
         self.add_log("INFO", symbol,
             f"{'CLOSE' if closing else 'OPEN'} {'LONG' if side_long else 'SHORT'} "
             f"order submitted id={getattr(result, 'order_id', '?')} price_raw={price} size_raw={size} "
@@ -334,13 +384,26 @@ class MachineEngine:
     async def _modify_order(self, symbol: str, market, order, side_long: bool,
                             remaining_size: int, price: int, closing: bool) -> None:
         # SDK sync ChainClient.modify_order is an atomic cancel+place transaction.
-        result = await asyncio.to_thread(
-            self.sync_clients[symbol].perp_market.modify_order,
-            order_id=int(order.order_id), is_long=bool(side_long), price=int(price),
-            market_id=int(market.id), size=int(remaining_size),
-            reduce_only=bool(closing), post_only=self._post_only(),
-            wait_for_finalized=False,
-        )
+        try:
+            result = await asyncio.to_thread(
+                self.sync_clients[symbol].perp_market.modify_order,
+                order_id=int(order.order_id), is_long=bool(side_long), price=int(price),
+                market_id=int(market.id), size=int(remaining_size),
+                reduce_only=bool(closing), post_only=self._post_only(),
+                wait_for_finalized=False,
+            )
+        except Exception as exc:
+            message = str(exc).lower()
+            tracked = getattr(exc, "pending", None)
+            if tracked is not None and not bool(getattr(tracked, "safe_to_retry", False)):
+                self.uncertain_orders[symbol] = tracked
+                self.add_log("ERROR", symbol, f"Modify outcome UNKNOWN; duplicate modify blocked pending reconciliation. {type(exc).__name__}: {exc}")
+                return
+            if "22_13" in message or "ordernotfound" in message or "order not found" in message:
+                self.reconcile_hold_until[symbol] = time.monotonic() + 3.0
+                self.add_log("WARNING", symbol, f"Modify skipped because the old order no longer exists; refreshing position/order state before replacement. {type(exc).__name__}: {exc}")
+                return
+            raise
         self.add_log("INFO", symbol,
             f"ATOMIC MODIFY {'CLOSE' if closing else 'ENTRY'} old={order.order_id} "
             f"new={getattr(result, 'order_id', '?')}")
