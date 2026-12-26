@@ -26,8 +26,12 @@ class RangeControl(BaseModel):
 
 @app.get("/healthz")
 async def healthz():
-    # Process liveness only; this endpoint never reports trading readiness.
-    return {"status": "ok", "trading": "disabled" if not engine.live else "enabled"}
+    return {
+        "status": "ok",
+        "deepx_connected": engine.async_chain is not None,
+        "live_trading": engine.live,
+        "startup_reconciled": engine.startup_reconciled,
+    }
 
 @app.get("/", response_class=HTMLResponse)
 async def dashboard():
@@ -101,7 +105,7 @@ async function api(path,body){const r=await fetch(path,{method:body?"POST":"GET"
 function renderPairs(data){const el=document.getElementById("pairs");el.innerHTML="";for(const s of symbols){const p=data.pairs[s];const d=document.createElement("div");d.className="card pair";d.innerHTML='<div><b>'+s+'</b><div class="label">'+(p.state||"—")+'</div></div>';const c=document.createElement("input");c.type="checkbox";c.className="switch";c.checked=p.enabled;c.disabled=data.mode==="LOW";c.onchange=()=>api("/api/pairs/"+s,{enabled:c.checked}).catch(alert);d.appendChild(c);el.appendChild(d)}}
 function renderRange(data){const el=document.getElementById("range");if(!el.options.length){for(const r of data.ranges){const o=document.createElement("option");o.value=r.low+"-"+r.high;o.textContent=r.low+" – "+r.high+" USDC";el.appendChild(o)}}el.value=data.selected_range.low+"-"+data.selected_range.high;el.disabled=data.mode==="LOW"}
 async function saveRange(){const [low,high]=document.getElementById("range").value.split("-").map(Number);try{await api("/api/range",{low,high});document.getElementById("range-note").textContent="Saved";}catch(e){alert(e.message)}}
-async function refresh(){try{const d=await api("/api/state");document.getElementById("wallet").textContent=d.wallet;document.getElementById("equity").textContent=d.equity??"Unavailable";document.getElementById("quota").textContent=JSON.stringify(d.quota);document.getElementById("live").textContent=d.live_trading?"LIVE":"DISABLED";document.getElementById("total").textContent=d.total_volume;document.getElementById("weekly").textContent=d.weekly_volume;document.getElementById("sub").textContent=d.subaccount;document.getElementById("mode").textContent=d.mode+" EQUITY MODE";document.getElementById("workers").textContent=Object.values(d.pairs).filter(p=>p.state==="ready"||p.state==="ready (live disabled)").length+" / 8";renderPairs(d);renderRange(d);document.getElementById("logs").innerHTML=d.logs.map(x=>'<div class="log '+x.level+'">'+x.time+' | '+x.level+' | '+x.symbol+' | '+x.message.replaceAll("<","&lt;")+'</div>').join("")}catch(e){console.error(e)}}
+async function refresh(){try{const d=await api("/api/state");document.getElementById("wallet").textContent=d.wallet;document.getElementById("equity").textContent=d.equity??"Unavailable";document.getElementById("quota").textContent=JSON.stringify(d.quota);document.getElementById("live").textContent=d.live_trading?"LIVE":"DISABLED";document.getElementById("total").textContent=d.total_volume;document.getElementById("weekly").textContent=d.weekly_volume;document.getElementById("sub").textContent=d.subaccount;document.getElementById("mode").textContent=d.mode+" EQUITY MODE";document.getElementById("workers").textContent=Object.values(d.pairs).filter(p=>p.state!=="starting"&&p.state!=="not_configured").length+" / 8";renderPairs(d);renderRange(d);document.getElementById("logs").innerHTML=d.logs.map(x=>'<div class="log '+x.level+'">'+x.time+' | '+x.level+' | '+x.symbol+' | '+x.message.replaceAll("<","&lt;")+'</div>').join("")}catch(e){console.error(e)}}
 refresh();setInterval(refresh,2000);
 </script></body></html>
 """
