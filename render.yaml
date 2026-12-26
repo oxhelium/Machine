@@ -23,4 +23,4 @@ services:
       - key: DASHBOARD_SECRET
         generateValue: true
       - key: ENABLE_LIVE_TRADING
-        value: "false"
+        value: "true"
