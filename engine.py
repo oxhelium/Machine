@@ -1,5 +1,5 @@
 from __future__ import annotations
-import asyncio, logging, threading, time
+import asyncio, logging, threading, time, random, json
 from decimal import Decimal
 from typing import Any
 from eth_account import Account
@@ -39,7 +39,13 @@ class MachineEngine:
         self.total_volume: Decimal | None = None
         self.weekly_volume: Decimal | None = None
         self.quota: dict[str, Any] = {}
-        self.live = False  # Fail-closed until account schemas are validated.
+        self.live = bool(settings.enable_live_trading)
+        self.startup_reconciled = False
+        self.market_cache: dict[str, Any] = {}
+        self.last_position_side: dict[str, bool] = {}
+        self.next_side_by_symbol = {s: s in {"BTC", "SOL", "HYPE", "ZEC"} for s in SYMBOLS}
+        self._flat_check_lock = asyncio.Lock()
+        self._last_flat_check = 0.0
 
     def add_log(self, level: str, symbol: str, message: str) -> None:
         item = {"time": time.strftime("%H:%M:%S"), "level": level, "symbol": symbol, "message": message}
@@ -78,7 +84,11 @@ class MachineEngine:
                     )
                     for symbol in SYMBOLS
                 }
-                self.add_log("WARNING","SYSTEM",f"Connected to DeepX {settings.net}; READ-ONLY MODE. Live order execution remains disabled.")
+                self.add_log("INFO","SYSTEM",f"Connected to DeepX {settings.net}; live execution is {'ENABLED' if self.live else 'DISABLED'}.")
+                await self._load_markets()
+                await self._refresh_account_once()
+                if self.live:
+                    await self._startup_reconcile()
                 self.workers = {
                     symbol: asyncio.create_task(self._worker_guard(symbol), name=f"worker-{symbol}")
                     for symbol in SYMBOLS
@@ -144,17 +154,20 @@ class MachineEngine:
             found[target] = Decimal(str(payload[key]))
         return found["deposits"] - found["borrows"] + found["unsettled_pnl"] + found["funding"]
 
+    async def _refresh_account_once(self) -> None:
+        p = await asyncio.to_thread(self._portfolio)
+        self.equity = self._extract_equity(p)
+        q = await asyncio.to_thread(self.api.v1.account.wallet_quota, address=self.wallet)
+        self.quota = q.get("data", q) if isinstance(q,dict) else {"raw":str(q)}
+        summary = await asyncio.to_thread(self.api.v1.account.quota_summary, wallet=self.wallet)
+        data = summary.get("data", summary) if isinstance(summary,dict) else {}
+        self.total_volume = Decimal(str(data["totalVolumeUsd"])) if data.get("totalVolumeUsd") is not None else None
+        self.weekly_volume = Decimal(str(data["weeklyVolumeUsd"])) if data.get("weeklyVolumeUsd") is not None else None
+
     async def account_loop(self) -> None:
         while not self._stop.is_set():
             try:
-                p = await asyncio.to_thread(self._portfolio)
-                self.equity = self._extract_equity(p)
-                q = await asyncio.to_thread(self.api.v1.account.wallet_quota, address=self.wallet)
-                self.quota = q.get("data", q) if isinstance(q,dict) else {"raw":str(q)}
-                summary = await asyncio.to_thread(self.api.v1.account.quota_summary, wallet=self.wallet)
-                data = summary.get("data", summary) if isinstance(summary,dict) else {}
-                self.total_volume = Decimal(str(data["totalVolumeUsd"])) if data.get("totalVolumeUsd") is not None else None
-                self.weekly_volume = Decimal(str(data["weeklyVolumeUsd"])) if data.get("weeklyVolumeUsd") is not None else None
+                await self._refresh_account_once()
             except Exception as exc:
                 self.add_log("ERROR","ACCOUNT",f"Account refresh failed: {type(exc).__name__}: {exc}")
             await asyncio.sleep(5)
@@ -175,10 +188,6 @@ class MachineEngine:
     async def _worker_guard(self, symbol: str) -> None:
         while not self._stop.is_set():
             try:
-                if symbol not in self.effective_symbols():
-                    self.status[symbol]["state"] = "disabled"
-                    await asyncio.sleep(settings.poll_seconds)
-                    continue
                 await self._worker_cycle(symbol)
             except asyncio.CancelledError:
                 raise
@@ -194,12 +203,11 @@ class MachineEngine:
             self.status[symbol]["state"] = "not_configured"
             await asyncio.sleep(1)
             return
-        if self.equity is None:
-            self.status[symbol]["state"] = "waiting_equity"
-            await asyncio.sleep(1)
-            return
-        # Discover market metadata from official API. No hard-coded market IDs or tick sizes.
-        market = await asyncio.to_thread(self.sync_clients[symbol].perp_market.perp_markets, symbol=symbol)
+        # Resolve each market once per connection from SDK metadata.
+        market = self.market_cache.get(symbol)
+        if market is None:
+            market = await asyncio.to_thread(self.sync_clients[symbol].perp_market.perp_markets, symbol=symbol)
+            self.market_cache[symbol] = market
         market_id = int(market.id)
         tick = Decimal(str(market.order_spec.tick_size))
         step = Decimal(str(market.order_spec.step_size))
@@ -210,34 +218,240 @@ class MachineEngine:
         # Typed SDK market data avoids guessing REST JSON field names. Execution remains disabled.
         await self._manage_symbol(symbol, market_id, tick, step, min_qty, market)
 
-    async def _manage_symbol(self, symbol: str, market_id: int, tick: Decimal, step: Decimal, min_qty: Decimal, market: dict[str,Any]) -> None:
-        # Pull the authoritative open orders and positions through SDK REST methods.
+    async def _load_markets(self) -> None:
+        for symbol in SYMBOLS:
+            market = await asyncio.to_thread(
+                self.sync_clients[symbol].perp_market.perp_markets, symbol=symbol
+            )
+            spec = market.order_spec
+            if int(spec.tick_size) <= 0 or int(spec.step_size) <= 0 or int(spec.min_order_size) <= 0:
+                raise ValueError(f"{symbol}: invalid market tick/step/minimum")
+            if not getattr(market, "quote_decimal", None) and market.quote_decimal != 0:
+                raise ValueError(f"{symbol}: quote_decimal missing; cannot calculate exact order size")
+            self.market_cache[symbol] = market
+            self.status[symbol].update({
+                "market_id": int(market.id), "tick_size": str(spec.tick_size),
+                "step_size": str(spec.step_size), "min_order_size": str(spec.min_order_size),
+                "base_decimal": int(market.base_decimal),
+                "quote_decimal": int(market.quote_decimal),
+            })
+
+    async def _positions_orders(self, symbol: str, market_id: int):
+        client = self.sync_clients[symbol].perp_market
         positions, active_orders = await asyncio.gather(
-            asyncio.to_thread(self.sync_clients[symbol].perp_market.user_perp_positions, user=settings.subaccount, market_ids=[market_id]),
-            asyncio.to_thread(self.sync_clients[symbol].perp_market.user_active_orders, user=settings.subaccount),
+            asyncio.to_thread(client.user_perp_positions, user=settings.subaccount, market_ids=[market_id]),
+            asyncio.to_thread(client.user_active_orders, user=settings.subaccount),
         )
-        self.status[symbol]["positions"] = [p.__dict__ for p in positions if int(p.market_id) == market_id]
-        relevant = [o for o in active_orders if int(o.market_id) == market_id]
+        position = next((p for p in positions if int(p.market_id) == market_id and int(p.base_asset_amount) != 0), None)
+        active = [o for o in active_orders if int(o.market_id) == market_id]
         details = await asyncio.gather(*[
-            asyncio.to_thread(self.sync_clients[symbol].perp_market.order_info, user=settings.subaccount, order_id=int(o.order_id))
-            for o in relevant
+            asyncio.to_thread(client.order_info, user=settings.subaccount, order_id=int(o.order_id))
+            for o in active
         ])
-        self.status[symbol]["open_orders"] = [o.__dict__ for o in details]
-        # Never submit an entry while an existing position/order is unresolved.
-        # The next implementation stage wires the SDK's atomic modify_order() lifecycle
-        # to the exact response schema returned by this account's live API.
+        return position, list(details)
+
+    async def _cancel_order(self, market_id: int, order_id: int) -> None:
+        pending = await self.async_chain.perp_market.cancel_order(
+            market_id=int(market_id), order_id=int(order_id), fast_cancel=True
+        )
+        await pending.executed()
+
+    def _post_only(self) -> int:
+        return 1 if self.effective_mode() == "HIGH" else 0
+
+    @staticmethod
+    def _side(order) -> bool:
+        return bool(order.is_long)
+
+    def _price_for(self, market, side_long: bool, ticks: int = 2) -> int:
+        tick = int(market.order_spec.tick_size)
+        mark = int(market.mark_price)
+        if tick <= 0 or mark <= 0:
+            raise ValueError("Invalid mark price/tick")
+        if side_long:
+            mark_tick = (mark // tick) * tick
+            price = max(tick, mark_tick - ticks * tick)
+        else:
+            mark_tick = ((mark + tick - 1) // tick) * tick
+            price = mark_tick + ticks * tick
+        if abs(price - mark) > 3 * tick:
+            raise ValueError("Target price exceeds the 3-tick mark-price limit")
+        return price
+
+    def _entry_size(self, symbol: str, market) -> int:
+        if self.equity is None or self.equity <= 0:
+            raise ValueError("Account equity unavailable")
+        if self.effective_mode() == "LOW":
+            notional = self.equity * settings.low_equity_leverage * settings.low_equity_utilization / Decimal(4)
+        else:
+            cents = random.randint(int(self.range_min * 100), int(self.range_max * 100))
+            notional = Decimal(cents) / Decimal(100)
+        base_dec = int(market.base_decimal)
+        quote_dec = int(market.quote_decimal)
+        mark = Decimal(int(market.mark_price)) / (Decimal(10) ** quote_dec)
+        if mark <= 0:
+            raise ValueError(f"{symbol}: invalid mark price")
+        raw = (notional / mark * (Decimal(10) ** base_dec))
+        step = int(market.order_spec.step_size)
+        qty = (int(raw) // step) * step
+        minimum = int(market.order_spec.min_order_size)
+        if qty < minimum:
+            raise ValueError(f"{symbol}: computed quantity below market minimum")
+        return qty
+
+    async def _place_order(self, symbol: str, market, side_long: bool, size: int, price: int, closing: bool) -> None:
+        pending = await self.async_chain.perp_market.place_order(
+            market_id=int(market.id), side=side_long, size=int(size), price=int(price),
+            order_type="limit", reduce_only=bool(closing), post_only=self._post_only(),
+        )
+        result = await pending.executed()
+        self.add_log("INFO", symbol,
+            f"{'CLOSE' if closing else 'OPEN'} {'LONG' if side_long else 'SHORT'} "
+            f"order submitted id={getattr(result, 'order_id', '?')} price_raw={price} size_raw={size} "
+            f"post_only={self._post_only()}")
+
+    async def _modify_order(self, symbol: str, market, order, side_long: bool,
+                            remaining_size: int, price: int, closing: bool) -> None:
+        # SDK sync ChainClient.modify_order is an atomic cancel+place transaction.
+        result = await asyncio.to_thread(
+            self.sync_clients[symbol].perp_market.modify_order,
+            order_id=int(order.order_id), is_long=bool(side_long), price=int(price),
+            market_id=int(market.id), size=int(remaining_size),
+            reduce_only=bool(closing), post_only=self._post_only(),
+            wait_for_finalized=False,
+        )
+        self.add_log("INFO", symbol,
+            f"ATOMIC MODIFY {'CLOSE' if closing else 'ENTRY'} old={order.order_id} "
+            f"new={getattr(result, 'order_id', '?')}")
+
+    async def _startup_reconcile(self) -> None:
+        """Cancel every account perp order on the managed markets before any new entry."""
+        market_ids = {int(self.market_cache[s].id) for s in SYMBOLS}
+        active = await asyncio.to_thread(
+            self.sync_clients[SYMBOLS[0]].perp_market.user_active_orders,
+            user=settings.subaccount,
+        )
+        for order in active:
+            mid = int(order.market_id)
+            if mid not in market_ids:
+                continue
+            await self._cancel_order(mid, int(order.order_id))
+            self.add_log("WARNING", "SYSTEM", f"Startup canceled pending order {order.order_id} market={mid}")
+        # Re-read after cancellations; any order still active blocks fresh entries.
+        active_after = await asyncio.to_thread(
+            self.sync_clients[SYMBOLS[0]].perp_market.user_active_orders,
+            user=settings.subaccount,
+        )
+        unresolved = [o for o in active_after if int(o.market_id) in market_ids]
+        if unresolved:
+            raise RuntimeError(f"Startup reconciliation: {len(unresolved)} pending orders remain")
+        self.startup_reconciled = False
+        self.add_log("INFO", "SYSTEM", "Startup pending-order cleanup confirmed; existing positions will be closed before entries.")
+
+    async def _check_all_flat(self) -> bool:
+        if self.startup_reconciled:
+            return True
+        async with self._flat_check_lock:
+            if self.startup_reconciled:
+                return True
+            if time.monotonic() - self._last_flat_check < 1.0:
+                return False
+            self._last_flat_check = time.monotonic()
+            checks = await asyncio.gather(*[
+                self._positions_orders(s, int(self.market_cache[s].id)) for s in SYMBOLS
+            ])
+            if any(pos is not None or orders for pos, orders in checks):
+                return False
+            self.startup_reconciled = True
+            self.add_log("INFO", "SYSTEM", "All managed markets verified flat; automatic entries enabled.")
+            return True
+
+    async def _manage_symbol(self, symbol: str, market_id: int, tick: Decimal,
+                             step: Decimal, min_qty: Decimal, market: Any) -> None:
+        position, orders = await self._positions_orders(symbol, market_id)
+        self.status[symbol]["positions"] = [position.__dict__] if position else []
+        self.status[symbol]["open_orders"] = [o.__dict__ for o in orders]
         if not self.live:
-            self.status[symbol]["state"] = "read-only; execution disabled"
+            self.status[symbol]["state"] = "live execution disabled"
             return
-        self.status[symbol]["state"] = "reconciled; waiting for validated execution adapter"
-        # Fail closed until live order/position response shapes and market-specific
-        # integer scaling have been confirmed against this subaccount on testnet.
+
+        if position is not None:
+            pos_size = abs(int(position.base_asset_amount))
+            pos_long = bool(position.is_long)
+            self.last_position_side[symbol] = pos_long
+            # An entry remainder must be canceled as soon as any fill creates a position.
+            entry_orders = [o for o in orders if bool(o.is_long) == pos_long]
+            for order in entry_orders:
+                await self._cancel_order(market_id, int(order.order_id))
+            if entry_orders:
+                position, orders = await self._positions_orders(symbol, market_id)
+                if position is None:
+                    return
+                pos_size = abs(int(position.base_asset_amount))
+                pos_long = bool(position.is_long)
+            close_side = not pos_long
+            close_orders = [o for o in orders if bool(o.is_long) == close_side]
+            for extra in close_orders[1:]:
+                await self._cancel_order(market_id, int(extra.order_id))
+            price = self._price_for(market, close_side, ticks=1)
+            if close_orders:
+                order = close_orders[0]
+                remain = int(getattr(order, "size_remain", 0))
+                if remain <= 0:
+                    await self._cancel_order(market_id, int(order.order_id))
+                elif remain != pos_size or int(order.price) != price:
+                    await self._modify_order(symbol, market, order, close_side, pos_size, price, True)
+            else:
+                await self._place_order(symbol, market, close_side, pos_size, price, True)
+            self.status[symbol]["state"] = "closing position"
+            return
+
+        # A reduce-only close order may remain for one indexer refresh after the
+        # position reaches zero. Remove it before any next entry.
+        if symbol in self.last_position_side:
+            for order in orders:
+                await self._cancel_order(market_id, int(order.order_id))
+            self.last_position_side.pop(symbol, None)
+            await self._check_all_flat()
+            self.status[symbol]["state"] = "close confirmed; clearing residual orders"
+            return
+
+        if orders:
+            order = orders[0]
+            for extra in orders[1:]:
+                await self._cancel_order(market_id, int(extra.order_id))
+            side_long = bool(order.is_long)
+            remain = int(getattr(order, "size_remain", 0))
+            if remain <= 0:
+                await self._cancel_order(market_id, int(order.order_id))
+                return
+            price = self._price_for(market, side_long, ticks=2)
+            if int(order.price) != price:
+                await self._modify_order(symbol, market, order, side_long, remain, price, False)
+            self.status[symbol]["state"] = "entry order working"
+            return
+
+        if not await self._check_all_flat():
+            self.status[symbol]["state"] = "startup reconciliation"
+            return
+        if symbol not in self.effective_symbols():
+            self.status[symbol]["state"] = "disabled"
+            return
+        if self.equity is None:
+            self.status[symbol]["state"] = "waiting equity"
+            return
+        side_long = self.next_side_by_symbol[symbol]
+        size = self._entry_size(symbol, market)
+        price = self._price_for(market, side_long, ticks=2)
+        await self._place_order(symbol, market, side_long, size, price, False)
+        self.next_side_by_symbol[symbol] = not side_long
+        self.status[symbol]["state"] = "entry submitted"
 
     async def set_pair(self, symbol: str, enabled: bool) -> None:
         symbol = symbol.upper()
         if symbol not in SYMBOLS: raise ValueError("Unknown market")
         self.enabled[symbol] = bool(enabled)
-        self.add_log("INFO",symbol,"New entries enabled" if enabled else "New entries disabled; existing exposure remains under reconciliation.")
+        self.add_log("INFO",symbol,"New entries enabled" if enabled else "New entries disabled; exit management remains active.")
 
     async def set_range(self, low: int, high: int) -> None:
         if (low,high) not in MANUAL_RANGES: raise ValueError("Select one of the supported notional ranges")
