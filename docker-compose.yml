@@ -15,4 +15,4 @@ services:
       SUBACCOUNT: ${SUBACCOUNT:?Set SUBACCOUNT in host environment}
       WALLET_ADDRESS: ${WALLET_ADDRESS:-}
       DASHBOARD_SECRET: ${DASHBOARD_SECRET:?Set DASHBOARD_SECRET in host environment}
-      ENABLE_LIVE_TRADING: "false"
+      ENABLE_LIVE_TRADING: "true"
