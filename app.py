@@ -24,6 +24,11 @@ class RangeControl(BaseModel):
     low: int = Field(ge=1000)
     high: int = Field(ge=1000)
 
+@app.get("/healthz")
+async def healthz():
+    # Process liveness only; this endpoint never reports trading readiness.
+    return {"status": "ok", "trading": "disabled" if not engine.live else "enabled"}
+
 @app.get("/", response_class=HTMLResponse)
 async def dashboard():
     return HTMLResponse(PAGE)
