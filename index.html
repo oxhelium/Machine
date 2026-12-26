@@ -1,70 +1,55 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Machine | DeepX Market Maker</title>
-<meta name="theme-color" content="#080d18">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Machine | DeepX Live Trading</title><meta name="theme-color" content="#080d18">
 <style>
-:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;background:#080d18;color:#e7edf8}
-*{box-sizing:border-box}body{margin:0;padding:18px;max-width:1180px;margin:auto}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:4px 0 18px}
-h1{font-size:25px;margin:0;letter-spacing:-.5px}.muted,small{color:#91a0b8}.pill{border:1px solid #33435e;border-radius:30px;padding:7px 11px;font-size:11px;letter-spacing:.5px}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.card{background:linear-gradient(145deg,#121d30,#0f1727);border:1px solid #263650;border-radius:14px;padding:15px;min-width:0;box-shadow:0 8px 24px #0002}
-.label{font-size:11px;color:#91a0b8;text-transform:uppercase;letter-spacing:.7px}.metric{font-size:22px;font-weight:750;margin-top:9px;overflow-wrap:anywhere}
-.section{margin-top:13px}.section-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.pairs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:12px}
-.pair{display:flex;justify-content:space-between;align-items:center;padding:12px;background:#0b1423;border:1px solid #263650;border-radius:10px}
-.pair small{display:block;margin-top:4px;font-size:11px}.switch{width:19px;height:19px;accent-color:#34d399}
-.controls{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:14px}
-select,button,input{background:#192840;color:#e7edf8;border:1px solid #3a4d6b;border-radius:8px;padding:10px}
-button{cursor:pointer}button:hover{background:#263a58}button:disabled,select:disabled{opacity:.45;cursor:not-allowed}
-.logbox{height:260px;overflow:auto;background:#080e19;border:1px solid #243149;border-radius:10px;padding:10px;font:12px ui-monospace,monospace;margin-top:10px}
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#080d18;color:#e7edf8}*{box-sizing:border-box}
+body{margin:0;padding:16px;max-width:1200px;margin:auto}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:5px 0 16px}
+h1{font-size:24px;margin:0}.muted,small{color:#91a0b8}.pill{border:1px solid #35445d;border-radius:30px;padding:7px 12px;font-size:11px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.card{background:#111a2a;border:1px solid #263650;border-radius:14px;padding:14px;min-width:0}
+.label{font-size:11px;color:#91a0b8;text-transform:uppercase;letter-spacing:.6px}.metric{font-size:21px;font-weight:750;margin-top:8px;overflow-wrap:anywhere}
+.section{margin-top:12px}.pairs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:12px}
+.pair{display:flex;justify-content:space-between;align-items:center;background:#0b1423;border:1px solid #263650;border-radius:10px;padding:11px}
+.pair small{display:block;margin-top:4px}.switch{width:19px;height:19px;accent-color:#34d399}
+.controls,.connect{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+input,select,button{background:#192840;color:#e7edf8;border:1px solid #3a4d6b;border-radius:8px;padding:10px}input{flex:1;min-width:200px}button{cursor:pointer}button:disabled,select:disabled{opacity:.45;cursor:not-allowed}
+.notice{padding:11px 13px;border-radius:10px;border:1px solid #35445d;background:#101a2a;color:#cbd5e1;font-size:13px;margin-bottom:12px}
+.notice.bad{border-color:#8a3545;background:#29121a;color:#ffb7c2}.notice.good{border-color:#22664e;background:#10271f;color:#a7f3d0}
+.logbox{height:250px;overflow:auto;background:#080e19;border:1px solid #243149;border-radius:10px;padding:10px;margin-top:10px;font:12px ui-monospace,monospace}
 .log{padding:5px 0;border-bottom:1px solid #172235;overflow-wrap:anywhere}.ERROR{color:#fb7185}.WARNING{color:#fbbf24}.INFO{color:#7dd3fc}
-.notice{margin:12px 0;padding:11px 13px;border:1px solid #725a2b;background:#2a2110;color:#f5d58a;border-radius:10px;font-size:13px}
-.apirow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.apirow input{flex:1;min-width:210px}
-footer{text-align:center;color:#61718b;font-size:11px;padding:20px}
-@media(max-width:760px){body{padding:12px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pairs{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:21px}}
-</style>
-</head>
-<body>
-<header><div><h1>Machine <span class="muted">/ DeepX</span></h1><small>Market Maker Control Dashboard</small></div><span id="mode" class="pill">PREVIEW MODE</span></header>
-<div id="notice" class="notice">GitHub Pages preview: this page shows the dashboard interface only. No orders are sent from this preview.</div>
-<section class="grid">
-<div class="card"><div class="label">Wallet</div><div id="wallet" class="metric" style="font-size:13px">Not connected</div></div>
+@media(max-width:760px){body{padding:11px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pairs{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:21px}}
+</style></head><body>
+<header><div><h1>Machine <span class="muted">/ DeepX</span></h1><small>Live trading control panel</small></div><span id="mode" class="pill">BACKEND DISCONNECTED</span></header>
+<div id="notice" class="notice bad">Real trading dashboard. Connect your deployed Machine backend. This page does not simulate trades; LIVE status appears only after DeepX connection and startup reconciliation are confirmed.</div>
+<section class="connect"><input id="apiurl" type="url" placeholder="Your deployed Machine backend URL (https://...)"><button id="connect">Connect live backend</button></section>
+<section class="grid section">
+<div class="card"><div class="label">Wallet</div><div id="wallet" class="metric" style="font-size:13px">—</div></div>
 <div class="card"><div class="label">Account Equity (USDC)</div><div id="equity" class="metric">—</div></div>
 <div class="card"><div class="label">Quota</div><div id="quota" class="metric">—</div></div>
-<div class="card"><div class="label">Trading Mode</div><div id="live" class="metric">PREVIEW</div></div>
+<div class="card"><div class="label">Execution</div><div id="live" class="metric">NOT CONNECTED</div></div>
 <div class="card"><div class="label">Total Volume</div><div id="total" class="metric">—</div></div>
-<div class="card"><div class="label">Weekly Volume · Mon 06:00 BDT</div><div id="weekly" class="metric">—</div></div>
+<div class="card"><div class="label">Weekly Volume</div><div id="weekly" class="metric">—</div></div>
 <div class="card"><div class="label">Subaccount</div><div id="sub" class="metric" style="font-size:13px">—</div></div>
-<div class="card"><div class="label">Active Workers</div><div id="workers" class="metric">0 / 8</div></div>
+<div class="card"><div class="label">Active Workers</div><div id="workers" class="metric">—</div></div>
 </section>
-<section class="card section">
-<div class="section-head"><b>Market controls</b><small id="control-state">Local preview controls</small></div>
-<div id="pairs" class="pairs"></div>
-<div class="controls"><label class="label" for="range">Order notional range</label><select id="range"></select><button id="save">Save range</button><span id="range-note" class="muted"></span></div>
-<small>Below $500 equity, automatic low-equity rules are enforced by the backend. Pair OFF stops new entries while exit management continues.</small>
-<div class="apirow"><input id="apiurl" type="url" placeholder="Backend URL (e.g. https://your-service.onrender.com)"><button id="connect">Connect backend</button><button id="preview">Preview only</button></div>
-<small>Connect only to your own deployed Machine backend. Backend must allow this GitHub Pages origin through CORS.</small>
-</section>
-<section class="card section"><div class="section-head"><b>Latest logs</b><small>Last 50 · auto refresh 2s</small></div><div id="logs" class="logbox"><div class="muted">No backend connected. Live logs will appear here after connection.</div></div></section>
-<footer>Machine · DeepX Market Maker · Static dashboard preview</footer>
+<section class="card section"><b>Live market controls</b><div id="pairs" class="pairs"></div>
+<div class="controls"><label class="label" for="range">Order notional range</label><select id="range"></select><button id="save">Apply to live backend</button><span id="range-note" class="muted"></span></div>
+<small>Pair OFF blocks new entries; existing position exits remain managed by the backend. Under $500 equity, backend low-equity rules take precedence.</small></section>
+<section class="card section"><div style="display:flex;justify-content:space-between"><b>Live backend logs</b><small>Last 50 · refresh 2s</small></div><div id="logs" class="logbox">Waiting for backend connection…</div></section>
 <script>
-const symbols=["BTC","ETH","SOL","DOGE","HYPE","SUI","ZEC","GOLD"];
-const ranges=[[1000,1250],[1250,1500],[1500,2000],[2000,2500],[2500,3000],[3000,3500],[3500,4000],[4000,4500],[4500,5000],[5000,6000],[6000,7000]];
-let apiBase=new URLSearchParams(location.search).get("api")||"",timer=null;
-let preview={pairs:Object.fromEntries(symbols.map(s=>[s,true])),range:[2000,2500]};
+const symbols=["BTC","ETH","SOL","DOGE","HYPE","SUI","ZEC","GOLD"];let apiBase="",timer=null;
 const $=id=>document.getElementById(id);
 async function api(path,body){const r=await fetch(apiBase.replace(/\/$/,"")+path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error(await r.text());return r.json()}
-function init(){for(const [a,b] of ranges){const o=document.createElement("option");o.value=a+"-"+b;o.textContent=a.toLocaleString()+" – "+b.toLocaleString()+" USDC";$("range").appendChild(o)}
-$("range").value="2000-2500";$("connect").onclick=connectBackend;$("preview").onclick=()=>{apiBase="";if(timer)clearInterval(timer);renderPreview();$("apiurl").value="";$("notice").textContent="GitHub Pages preview: controls below change only this browser view. No DeepX orders are sent."; $("mode").textContent="PREVIEW MODE";$("live").textContent="PREVIEW";$("control-state").textContent="Local preview controls";};$("save").onclick=saveRange;renderPreview();if(apiBase){$("apiurl").value=apiBase;connectBackend()}}
-function renderPreview(){const el=$("pairs");el.innerHTML="";for(const s of symbols){const d=document.createElement("div");d.className="pair";d.innerHTML='<div><b>'+s+'</b><small>Preview only</small></div>';const c=document.createElement("input");c.type="checkbox";c.className="switch";c.checked=preview.pairs[s];c.onchange=()=>preview.pairs[s]=c.checked;d.appendChild(c);el.appendChild(d)}$("workers").textContent="0 / 8";$("range").value=preview.range.join("-");$("logs").innerHTML='<div class="muted">Preview mode — no live account data or orders.</div>'}
-async function connectBackend(){const u=$("apiurl").value.trim().replace(/\/$/,"");if(!u){alert("Enter your backend URL first.");return}try{apiBase=u;const d=await api("/api/state");$("notice").textContent="Backend connected. Values below are supplied by your Machine backend.";$("mode").textContent="BACKEND CONNECTED";$("live").textContent=d.live_trading?"LIVE ENABLED":"DISABLED";$("control-state").textContent="Connected backend controls";await refresh();if(timer)clearInterval(timer);timer=setInterval(refresh,2000)}catch(e){apiBase="";alert("Could not connect: "+e.message+"\nCheck backend URL and CORS settings.");}}
-function renderPairs(d){const el=$("pairs");el.innerHTML="";for(const s of symbols){const p=d.pairs[s];const box=document.createElement("div");box.className="pair";const left=document.createElement("div");const name=document.createElement("b");name.textContent=s;const state=document.createElement("small");state.textContent=p.state||"—";left.append(name,state);const c=document.createElement("input");c.type="checkbox";c.className="switch";c.checked=!!p.enabled;c.disabled=d.mode==="LOW";c.onchange=async()=>{try{await api("/api/pairs/"+s,{enabled:c.checked})}catch(e){c.checked=!c.checked;alert(e.message)}};box.append(left,c);el.append(box)}}
-function renderRange(d){$("range").value=d.selected_range.low+"-"+d.selected_range.high;$("range").disabled=d.mode==="LOW"}
-async function saveRange(){const [low,high]=$("range").value.split("-").map(Number);if(!apiBase){preview.range=[low,high];$("range-note").textContent="Preview saved locally";return}try{await api("/api/range",{low,high});$("range-note").textContent="Saved"}catch(e){alert(e.message)}}
-async function refresh(){try{const d=await api("/api/state");$("wallet").textContent=d.wallet;$("equity").textContent=d.equity??"Unavailable";$("quota").textContent=JSON.stringify(d.quota);$("live").textContent=d.live_trading?"LIVE":"DISABLED";$("total").textContent=d.total_volume;$("weekly").textContent=d.weekly_volume;$("sub").textContent=d.subaccount;$("mode").textContent=d.mode+" MODE";$("workers").textContent=Object.values(d.pairs).filter(p=>p.state!=="starting"&&p.state!=="not_configured").length+" / 8";renderPairs(d);renderRange(d);$("logs").replaceChildren();for(const x of d.logs){const row=document.createElement("div");row.className="log "+x.level;row.textContent=x.time+" | "+x.level+" | "+x.symbol+" | "+x.message;$("logs").append(row)}}catch(e){$("mode").textContent="BACKEND ERROR";console.error(e)}}
-init();
-</script>
-</body></html>
+function setStatus(label,msg,kind){$("mode").textContent=label;$("notice").textContent=msg;$("notice").className="notice "+(kind||"")}
+async function connect(){const url=$("apiurl").value.trim().replace(/\/$/,"");if(!url){setStatus("BACKEND REQUIRED","Enter your deployed Machine backend URL. No local preview mode is available.","bad");return}apiBase=url;try{const h=await api("/healthz");if(!h.status)throw new Error("Backend health check failed");await refresh();if(timer)clearInterval(timer);timer=setInterval(refresh,2000)}catch(e){apiBase="";setStatus("CONNECTION FAILED",e.message+" — check the backend URL and GitHub Pages CORS allowlist.","bad");$("live").textContent="NOT CONNECTED";}}
+function renderPairs(d){const el=$("pairs");el.replaceChildren();for(const s of symbols){const p=d.pairs[s];const box=document.createElement("div");box.className="pair";const left=document.createElement("div"),name=document.createElement("b"),state=document.createElement("small");name.textContent=s;state.textContent=p.state||"—";left.append(name,state);const c=document.createElement("input");c.type="checkbox";c.className="switch";c.checked=!!p.enabled;c.disabled=d.mode==="LOW";c.onchange=async()=>{c.disabled=true;try{await api("/api/pairs/"+s,{enabled:c.checked})}catch(e){c.checked=!c.checked;alert(e.message)}finally{c.disabled=d.mode==="LOW"}};box.append(left,c);el.append(box)}}
+function renderRange(d){const el=$("range");if(!el.options.length){for(const r of d.ranges){const o=document.createElement("option");o.value=r.low+"-"+r.high;o.textContent=r.low.toLocaleString()+" – "+r.high.toLocaleString()+" USDC";el.append(o)}}el.value=d.selected_range.low+"-"+d.selected_range.high;el.disabled=d.mode==="LOW"}
+async function saveRange(){const [low,high]=$("range").value.split("-").map(Number);try{await api("/api/range",{low,high});$("range-note").textContent="Applied to live backend"}catch(e){alert(e.message)}}
+async function refresh(){try{const [d,h]=await Promise.all([api("/api/state"),api("/healthz")]);$("wallet").textContent=d.wallet;$("equity").textContent=d.equity??"Unavailable";$("quota").textContent=JSON.stringify(d.quota);$("total").textContent=d.total_volume??"—";$("weekly").textContent=d.weekly_volume??"—";$("sub").textContent=d.subaccount;$("workers").textContent=Object.values(d.pairs).filter(p=>p.state!=="starting"&&p.state!=="not_configured").length+" / 8";
+const ready=!!h.deepx_connected&&!!h.live_trading&&!!h.startup_reconciled;
+$("live").textContent=ready?"LIVE · READY":h.live_trading?"LIVE · STARTING":"DISABLED";
+setStatus(ready?"LIVE TRADING CONNECTED":h.deepx_connected?"DEEPX CONNECTED · RECONCILING":"BACKEND CONNECTED",ready?"DeepX is connected, live execution is enabled, and startup reconciliation is confirmed.":h.deepx_connected?"Backend is connected; wait for account recovery/reconciliation before treating it as ready.":"Backend reached, but DeepX connection is not confirmed.",ready?"good":"");
+renderPairs(d);renderRange(d);$("logs").replaceChildren();for(const x of d.logs){const row=document.createElement("div");row.className="log "+x.level;row.textContent=x.time+" | "+x.level+" | "+x.symbol+" | "+x.message;$("logs").append(row)}
+}catch(e){setStatus("BACKEND LOST","Live backend connection lost: "+e.message,"bad");$("live").textContent="CONNECTION LOST"}}
+$("connect").onclick=connect;$("save").onclick=saveRange;
+const params=new URLSearchParams(location.search);if(params.get("api")){$("apiurl").value=params.get("api");connect()}
+</script></body></html>
