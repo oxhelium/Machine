@@ -37,10 +37,10 @@ See [`.env.example`](.env.example). Private keys belong only in the local ignore
 - Latest 50 logs; dashboard controls remain fixed while logs scroll
 - Weekly boundary: Monday 06:00 Asia/Dhaka (UTC+6); closed-week snapshots are persisted locally
 
-## Execution notes
+## Current execution status (important)\n\nThis commit is a **read-only, fail-closed scaffold**, not a live trading release. Order placement and modification are deliberately disabled until the exact account portfolio/open-order/position payloads and market metadata for this subaccount are inspected. Setting `ENABLE_LIVE_TRADING=true` does not enable orders in this version.\n\nTo collect a redacted read-only schema snapshot from Termux, configure `SUBACCOUNT` (and optionally `WALLET_ADDRESS`) in your local `.env`, then run `python tools/inspect_testnet.py`. It creates `deepx_testnet_snapshot.json`. The collector does not load or print your private key and redacts wallet/subaccount addresses. Send that JSON after checking it contains no personal data you do not wish to share.\n\n## Execution notes
 The project uses the official `deepx-python-sdk` package and SDK APIs. In the SDK, async perp methods expose `place_order` and `cancel_order`; atomic `modify_order` is on the synchronous `ChainClient.perp_market` surface. The exact method boundary is documented in [docs/SDK_API_AUDIT.md](docs/SDK_API_AUDIT.md). The live execution adapter is not enabled in this commit. Do not turn on live trading expecting orders to be sent.
 
 Low-equity mode (< $500) overrides dashboard pair/range controls and enables SOL, BTC, ETH and GOLD only. It computes a target allocation as equity × 25 × 0.90 / 4, subject to actual market limits and available margin. The bot does not force leverage above market/account caps.
 
 ## Verification
-Run `python -m compileall .` and `pytest -q`. This repository does not contain credentials and has not been used to submit live orders. Before implementing/enabling the execution adapter, capture redacted read-only testnet responses for portfolio, market metadata, open orders and positions; never share private keys or full wallet secrets.
+Run `python -m compileall .` and `pytest -q`. This repository does not contain credentials and has not been used to submit live orders. Live execution remains disabled pending the redacted account schema snapshot. Before implementing/enabling the execution adapter, capture redacted read-only testnet responses for portfolio, market metadata, open orders and positions; never share private keys or full wallet secrets.
