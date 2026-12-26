@@ -23,7 +23,7 @@ class Settings:
     private_key: str = os.getenv("PRIVATE_KEY", "")
     subaccount: str = os.getenv("SUBACCOUNT", "")
     wallet_address: str = os.getenv("WALLET_ADDRESS", "")
-    enable_live_trading: bool = os.getenv("ENABLE_LIVE_TRADING", "false").lower() == "true"
+    enable_live_trading: bool = os.getenv("ENABLE_LIVE_TRADING", "true").lower() == "true"
     equity_threshold: Decimal = _d("EQUITY_THRESHOLD_USD", "500")
     low_equity_leverage: Decimal = _d("LOW_EQUITY_LEVERAGE", "25")
     low_equity_utilization: Decimal = _d("LOW_EQUITY_UTILIZATION", "0.90")
