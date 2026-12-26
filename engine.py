@@ -33,8 +33,8 @@ class MachineEngine:
         self._stop = asyncio.Event()
         self.wallet = settings.wallet_address
         self.equity: Decimal | None = None
-        self.total_volume = Decimal("0")
-        self.weekly_volume = Decimal("0")
+        self.total_volume: Decimal | None = None
+        self.weekly_volume: Decimal | None = None
         self.quota: dict[str, Any] = {}
         self.live = settings.enable_live_trading
 
@@ -111,8 +111,8 @@ class MachineEngine:
                 self.quota = q.get("data", q) if isinstance(q,dict) else {"raw":str(q)}
                 summary = await asyncio.to_thread(self.api.v1.account.quota_summary, wallet=self.wallet)
                 data = summary.get("data", summary) if isinstance(summary,dict) else {}
-                self.total_volume = Decimal(str(data.get("totalVolumeUsd", "0")))
-                self.weekly_volume = Decimal(str(data.get("weeklyVolumeUsd", "0")))
+                self.total_volume = Decimal(str(data["totalVolumeUsd"])) if data.get("totalVolumeUsd") is not None else None
+                self.weekly_volume = Decimal(str(data["weeklyVolumeUsd"])) if data.get("weeklyVolumeUsd") is not None else None
             except Exception as exc:
                 self.add_log("ERROR","ACCOUNT",f"Account refresh failed: {type(exc).__name__}: {exc}")
             await asyncio.sleep(5)
