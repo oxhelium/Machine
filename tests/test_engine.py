@@ -36,3 +36,50 @@ def test_nonce_allocator_is_strictly_monotonic():
     allocator = NonceAllocator()
     values = [allocator.next() for _ in range(20)]
     assert values == sorted(set(values))
+
+
+def test_entry_price_stays_within_two_ticks_of_mark():
+    from types import SimpleNamespace
+    engine = MachineEngine()
+    market = SimpleNamespace(order_spec=SimpleNamespace(tick_size=5))
+    assert engine._price_for(market, 1000, True, ticks=2) == 990
+    assert engine._price_for(market, 1000, False, ticks=2) == 1010
+
+
+def test_entry_price_rejects_more_than_three_ticks():
+    from types import SimpleNamespace
+    engine = MachineEngine()
+    market = SimpleNamespace(order_spec=SimpleNamespace(tick_size=5))
+    try:
+        engine._price_for(market, 1000, True, ticks=4)
+    except ValueError as exc:
+        assert "3-tick" in str(exc)
+    else:
+        raise AssertionError("Price farther than three ticks must be rejected")
+
+
+def test_entry_size_uses_market_decimals_and_step_rounding():
+    from types import SimpleNamespace
+    engine = MachineEngine()
+    engine.equity = Decimal("1000")
+    engine.range_min = Decimal("2000")
+    engine.range_max = Decimal("2000")
+    market = SimpleNamespace(
+        base_decimal=3,
+        quote_decimal=2,
+        mark_price=10000,
+        order_spec=SimpleNamespace(step_size=10, min_order_size=10),
+    )
+    assert engine._entry_size("BTC", market, 10000) == 20000
+
+
+def test_low_equity_post_only_is_disabled():
+    engine = MachineEngine()
+    engine.equity = Decimal("499.99")
+    assert engine._post_only() == 0
+
+
+def test_high_equity_post_only_is_enabled():
+    engine = MachineEngine()
+    engine.equity = Decimal("500")
+    assert engine._post_only() == 1
