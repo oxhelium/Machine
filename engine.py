@@ -217,8 +217,7 @@ class MachineEngine:
         min_qty = Decimal(str(market.order_spec.min_order_size))
         if tick <= 0 or step <= 0 or min_qty <= 0:
             raise ValueError("SDK returned invalid on-chain order specification; trading paused")
-        self.status[symbol].update({"state":"read_only","market_id":market_id,"tick_size":str(tick),"step_size":str(step),"min_order_size":str(min_qty),"mark_price_raw":str(market.mark_price),"base_decimal":market.base_decimal})
-        # Typed SDK market data avoids guessing REST JSON field names. Execution remains disabled.
+        self.status[symbol].update({"state":"starting","market_id":market_id,"tick_size":str(tick),"step_size":str(step),"min_order_size":str(min_qty),"mark_price_raw":str(market.mark_price),"base_decimal":market.base_decimal})
         mark_raw = await asyncio.to_thread(
             self.sync_clients[symbol].perp_market.mark_price_for, market_id=market_id
         )
@@ -252,11 +251,16 @@ class MachineEngine:
         )
         position = next((p for p in positions if int(p.market_id) == market_id and int(p.base_asset_amount) != 0), None)
         active = [o for o in active_orders if int(o.market_id) == market_id]
-        details = await asyncio.gather(*[
-            asyncio.to_thread(client.order_info, user=settings.subaccount, order_id=int(o.order_id))
-            for o in active
-        ])
-        return position, list(details)
+        async def read_detail(order_id: int):
+            try:
+                return await asyncio.to_thread(client.order_info, user=settings.subaccount, order_id=order_id)
+            except Exception as exc:
+                message = str(exc).lower()
+                if "order not found" in message or "22_13" in message or "ordernotfound" in message:
+                    return None
+                raise
+        details = await asyncio.gather(*[read_detail(int(o.order_id)) for o in active])
+        return position, [item for item in details if item is not None]
 
     async def _cancel_order(self, market_id: int, order_id: int) -> None:
         pending = await self.async_chain.perp_market.cancel_order(
@@ -281,11 +285,11 @@ class MachineEngine:
         else:
             mark_tick = ((mark + tick - 1) // tick) * tick
             price = mark_tick + ticks * tick
-        if abs(price - mark) > 3 * tick:
+        if abs(price - mark) > int(settings.max_mark_ticks) * tick:
             raise ValueError("Target price exceeds the 3-tick mark-price limit")
         return price
 
-    def _entry_size(self, symbol: str, market) -> int:
+    def _entry_size(self, symbol: str, market, mark_raw: int) -> int:
         if self.equity is None or self.equity <= 0:
             raise ValueError("Account equity unavailable")
         if self.effective_mode() == "LOW":
@@ -295,7 +299,7 @@ class MachineEngine:
             notional = Decimal(cents) / Decimal(100)
         base_dec = int(market.base_decimal)
         quote_dec = int(market.quote_decimal)
-        mark = Decimal(int(market.mark_price)) / (Decimal(10) ** quote_dec)
+        mark = Decimal(int(mark_raw)) / (Decimal(10) ** quote_dec)
         if mark <= 0:
             raise ValueError(f"{symbol}: invalid mark price")
         raw = (notional / mark * (Decimal(10) ** base_dec))
@@ -340,8 +344,6 @@ class MachineEngine:
         )
         for order in active:
             mid = int(order.market_id)
-            if mid not in market_ids:
-                continue
             await self._cancel_order(mid, int(order.order_id))
             self.add_log("WARNING", "SYSTEM", f"Startup canceled pending order {order.order_id} market={mid}")
         # Re-read after cancellations; any order still active blocks fresh entries.
@@ -349,7 +351,7 @@ class MachineEngine:
             self.sync_clients[SYMBOLS[0]].perp_market.user_active_orders,
             user=settings.subaccount,
         )
-        unresolved = [o for o in active_after if int(o.market_id) in market_ids]
+        unresolved = list(active_after)
         if unresolved:
             raise RuntimeError(f"Startup reconciliation: {len(unresolved)} pending orders remain")
         self.startup_reconciled = False
@@ -448,7 +450,7 @@ class MachineEngine:
             self.status[symbol]["state"] = "waiting equity"
             return
         side_long = self.next_side_by_symbol[symbol]
-        size = self._entry_size(symbol, market)
+        size = self._entry_size(symbol, market, mark_raw)
         price = self._price_for(market, side_long, ticks=2)
         await self._place_order(symbol, market, side_long, size, price, False)
         self.next_side_by_symbol[symbol] = not side_long
