@@ -52,6 +52,7 @@ async def state():
         "live_trading": engine.live,
         "deepx_connected": engine.async_chain is not None,
         "startup_reconciled": engine.startup_reconciled,
+        "worker_count": sum(1 for task in engine.workers.values() if not task.done()),
         "pairs": {s: {"enabled":engine.enabled[s], **engine.status[s]} for s in SYMBOLS},
         "logs": list(reversed(engine.logs[-50:])),
         "ranges": [{"low":a,"high":b} for a,b in MANUAL_RANGES],
