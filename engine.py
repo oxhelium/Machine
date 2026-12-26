@@ -472,7 +472,7 @@ class MachineEngine:
             return
         side_long = self.next_side_by_symbol[symbol]
         size = self._entry_size(symbol, market, mark_raw)
-        price = self._price_for(market, side_long, ticks=2)
+        price = self._price_for(market, mark_raw, side_long, ticks=2)
         await self._place_order(symbol, market, side_long, size, price, False)
         self.next_side_by_symbol[symbol] = not side_long
         self.status[symbol]["state"] = "entry submitted"
