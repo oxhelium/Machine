@@ -13,8 +13,7 @@ TZ = ZoneInfo("Asia/Dhaka")
 
 def week_start(now: datetime | None = None) -> datetime:
     local = (now or datetime.now(TZ)).astimezone(TZ)
-    days = (local.weekday() - 0) % 7
-    start = (local - timedelta(days=days)).replace(hour=6, minute=0, second=0, microsecond=0)
+    start = (local - timedelta(days=local.weekday())).replace(hour=6, minute=0, second=0, microsecond=0)
     if local < start:
         start -= timedelta(days=7)
     return start
@@ -36,9 +35,9 @@ def rollover_week(current_volume: Decimal = Decimal("0")) -> dict[str, Any]:
     data = load_history()
     start = week_start()
     key = start.isoformat()
-    data.setdefault("weeks", {}).setdefault(key, {"start": key, "volume_usd": str(current_volume), "closed": False})
-    # Close any earlier week only after its next Monday 06:00 Dhaka boundary.
-    for week_key, row in data["weeks"].items():
+    weeks = data.setdefault("weeks", {})
+    weeks.setdefault(key, {"start": key, "volume_usd": str(current_volume), "closed": False})
+    for week_key, row in weeks.items():
         try:
             old_start = datetime.fromisoformat(week_key).astimezone(TZ)
         except ValueError:
@@ -47,10 +46,13 @@ def rollover_week(current_volume: Decimal = Decimal("0")) -> dict[str, Any]:
             row["closed"] = True
             row["closed_at"] = start.isoformat()
     save_history(data)
-    return data["weeks"][key]
+    return weeks[key]
 
 def add_weekly_volume(amount: Decimal) -> None:
     data = load_history()
     row = rollover_week()
-    row["volume_usd"] = str(Decimal(row.get("volume_usd", "0")) + amount)
+    key = row["start"]
+    data = load_history()
+    current = data.setdefault("weeks", {}).setdefault(key, row)
+    current["volume_usd"] = str(Decimal(current.get("volume_usd", "0")) + amount)
     save_history(data)
