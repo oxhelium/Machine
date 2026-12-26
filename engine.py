@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Any
 from eth_account import Account
 import deepx_sdk as dx
-from config import settings, SYMBOLS, LOW_EQUITY_SYMBOLS, MANUAL_RANGES
+from config import settings, SYMBOLS, MARKET_IDS, QUOTE_DECIMALS, LOW_EQUITY_SYMBOLS, MANUAL_RANGES
 
 log = logging.getLogger("machine")
 class NonceAllocator:
@@ -209,7 +209,7 @@ class MachineEngine:
         # Resolve each market once per connection from SDK metadata.
         market = self.market_cache.get(symbol)
         if market is None:
-            market = await asyncio.to_thread(self.sync_clients[symbol].perp_market.perp_markets, symbol=symbol)
+            market = await asyncio.to_thread(self.sync_clients[symbol].perp_market.perp_markets, market_id=MARKET_IDS[symbol])
             self.market_cache[symbol] = market
         market_id = int(market.id)
         tick = Decimal(str(market.order_spec.tick_size))
@@ -227,14 +227,16 @@ class MachineEngine:
     async def _load_markets(self) -> None:
         for symbol in SYMBOLS:
             market = await asyncio.to_thread(
-                self.sync_clients[symbol].perp_market.perp_markets, symbol=symbol
+                self.sync_clients[symbol].perp_market.perp_markets, market_id=MARKET_IDS[symbol]
             )
             spec = market.order_spec
             if int(spec.tick_size) <= 0 or int(spec.step_size) <= 0 or int(spec.min_order_size) <= 0:
                 raise ValueError(f"{symbol}: invalid market tick/step/minimum")
             quote_decimal = getattr(market, "quote_decimal", None)
             if quote_decimal is None:
-                raise ValueError(f"{symbol}: quote_decimal missing; cannot calculate exact order size")
+                # This SDK revision decodes quote_decimal as None for perpMarkets;
+                # DeepX perpetuals are USDC-quoted (6 decimals).
+                quote_decimal = QUOTE_DECIMALS
             self.market_cache[symbol] = market
             self.status[symbol].update({
                 "market_id": int(market.id), "tick_size": str(spec.tick_size),
