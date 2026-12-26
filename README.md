@@ -57,4 +57,4 @@ See [`.env.example`](.env.example). Private keys belong only in the local ignore
 This repository now includes live order placement, atomic modification, startup order cleanup, position exit management and automatic host startup. Deploying requires valid runtime secrets. The default network is testnet. GitHub Actions checks code only; it does not submit trades or guarantee fills.
 
 ## Verification
-Run `python -m compileall .` and `pytest -q`. This repository does not contain credentials and has not been used to submit live orders. Live execution remains disabled pending the redacted account schema snapshot. Before implementing/enabling the execution adapter, capture redacted read-only testnet responses for portfolio, market metadata, open orders and positions; never share private keys or full wallet secrets.
+GitHub Actions runs compileall and pytest on every push. CI validates code paths and unit tests; it does not connect to a funded account or prove that orders will fill. The repository contains no account credentials. Never share private keys or seed phrases.
