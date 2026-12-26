@@ -1,9 +1,8 @@
 from __future__ import annotations
-import asyncio, logging, hmac
+import asyncio, logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException, Header
-from fastapi.responses import HTMLResponse
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from engine import MachineEngine
 from config import SYMBOLS, MANUAL_RANGES, settings
@@ -18,7 +17,6 @@ async def lifespan(app: FastAPI):
     await engine.stop()
 
 app = FastAPI(title="Machine — DeepX Market Maker", version="0.1.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["https://oxhelium.github.io"], allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["Content-Type", "X-Dashboard-Secret"])
 
 class PairControl(BaseModel):
     enabled: bool
@@ -38,7 +36,8 @@ async def healthz():
 
 @app.get("/", response_class=HTMLResponse)
 async def dashboard():
-    return HTMLResponse(PAGE)
+    from pathlib import Path
+    return FileResponse(Path(__file__).with_name("index.html"), media_type="text/html")
 
 @app.get("/api/state")
 async def state():
@@ -60,17 +59,13 @@ async def state():
     }
 
 @app.post("/api/pairs/{symbol}")
-async def pair_control(symbol: str, body: PairControl, x_dashboard_secret: str = Header(default="")):
-    if not settings.dashboard_secret or settings.dashboard_secret == "change-me" or not hmac.compare_digest(x_dashboard_secret, settings.dashboard_secret):
-        raise HTTPException(401, "Invalid dashboard secret")
+async def pair_control(symbol: str, body: PairControl):
     try: await engine.set_pair(symbol, body.enabled)
     except ValueError as e: raise HTTPException(400,str(e))
     return {"ok":True}
 
 @app.post("/api/range")
-async def range_control(body: RangeControl, x_dashboard_secret: str = Header(default="")):
-    if not settings.dashboard_secret or settings.dashboard_secret == "change-me" or not hmac.compare_digest(x_dashboard_secret, settings.dashboard_secret):
-        raise HTTPException(401, "Invalid dashboard secret")
+async def range_control(body: RangeControl):
     try: await engine.set_range(body.low,body.high)
     except ValueError as e: raise HTTPException(400,str(e))
     return {"ok":True}
