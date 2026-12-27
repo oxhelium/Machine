@@ -39,6 +39,22 @@ async def dashboard():
     from pathlib import Path
     return FileResponse(Path(__file__).with_name("index.html"), media_type="text/html")
 
+@app.get("/12219512.png", include_in_schema=False)
+async def brand_image():
+    from pathlib import Path
+    image_path = Path(__file__).with_name("12219512.png")
+    if not image_path.is_file():
+        raise HTTPException(404, "Brand image not found")
+    return FileResponse(image_path, media_type="image/png", headers={"Cache-Control":"public, max-age=86400"})
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    from pathlib import Path
+    image_path = Path(__file__).with_name("12219512.png")
+    if not image_path.is_file():
+        raise HTTPException(404, "Favicon not found")
+    return FileResponse(image_path, media_type="image/png", headers={"Cache-Control":"public, max-age=86400"})
+
 @app.get("/api/state")
 async def state():
     return {
