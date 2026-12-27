@@ -9,7 +9,7 @@
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;padding:26px 16px 34px;background:radial-gradient(ellipse at 50% -18%,#1b3150 0,transparent 44%),radial-gradient(circle at 0 55%,rgba(20,184,166,.07),transparent 28%),var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 .shell{width:min(1160px,100%);margin:0 auto}
-.hero{display:flex;align-items:center;justify-content:center;gap:17px;margin:4px 0 25px;text-align:left}
+.hero{position:relative;display:flex;align-items:center;justify-content:center;gap:17px;margin:4px 0 25px;text-align:left}
 .avatar{width:68px;height:68px;flex:0 0 68px;border-radius:22px;display:grid;place-items:center;position:relative;background:linear-gradient(140deg,#152e4d,#111b30 55%,#162c39);box-shadow:0 12px 36px #0009,inset 0 0 0 1px #70e1d766}
 .avatar:before{content:"";position:absolute;inset:-3px;border-radius:24px;background:conic-gradient(from 0deg,#38bdf8,#a78bfa,#34d399,#38bdf8);z-index:-1;filter:blur(1px)}
 .avatar span{font-size:22px;font-weight:950;letter-spacing:-2px;background:linear-gradient(110deg,#fff,#75e3ff 55%,#a7f3d0);color:transparent;background-clip:text}
