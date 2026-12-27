@@ -121,3 +121,25 @@ def test_weekly_volume_aggregates_perp_spot_and_all_pages():
     engine.wallet = "wallet"
     engine.api = SimpleNamespace(v1=SimpleNamespace(account=FakeAccount()))
     assert asyncio.run(engine._weekly_volume_from_trades()) == Decimal("280")
+
+
+def test_weekly_volume_reads_nested_items_and_snake_case_quote_amount():
+    import asyncio
+    from types import SimpleNamespace
+
+    class FakeAccount:
+        def wallet_subaccounts(self, *, address):
+            return {"data": {"items": [{"subaccountAddress": "sub-nested"}]}}
+
+        def subaccount_perp_trades(self, **kwargs):
+            return {"data": {"items": [{"price": "12.5", "qty": "2"}],
+                             "hasNext": False, "nextCursor": None}}
+
+        def subaccount_spot_trades(self, **kwargs):
+            return {"data": {"items": [{"quote_amount": "7.25"}],
+                             "hasNext": False, "nextCursor": None}}
+
+    engine = MachineEngine()
+    engine.wallet = "wallet"
+    engine.api = SimpleNamespace(v1=SimpleNamespace(account=FakeAccount()))
+    assert asyncio.run(engine._weekly_volume_from_trades()) == Decimal("32.25")
