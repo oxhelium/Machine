@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#070b14" id="theme-color-meta">
-<link rel="icon" type="image/png" href="/12219512.png">
-<link rel="apple-touch-icon" href="/12219512.png">
+<link rel="icon" type="image/png" href="./12219512.png">
+<link rel="apple-touch-icon" href="./12219512.png">
 <title>SMS Market Maker</title>
 <style>
 :root{color-scheme:dark;--bg:#070b14;--panel:#0d1422;--line:rgba(148,163,184,.14);--muted:#8d9bb2;--text:#eef4ff}
@@ -134,6 +134,19 @@ h1,h2,h3,.label,.value,.coin,.coin-state,.range-label,.range-trigger,.range-opti
  .status-dots{right:0;top:0}
  .theme-toggle{right:0;top:45px;width:54px;height:34px}
 }
+/* Animated, distinct borders for account and execution log panels */
+.info-wrap,.log-card{isolation:isolate;overflow:hidden}
+.info-wrap{padding:2px;background:#071827;box-shadow:0 24px 70px #000a,0 0 34px #0891b233}
+.info-wrap:before,.log-card:before{content:"";position:absolute;z-index:0;inset:0;padding:2px;border-radius:inherit;pointer-events:none;-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.info-wrap:before{background:conic-gradient(from var(--border-angle),#062b3a 0deg,#0891b2 65deg,#38bdf8 110deg,#0e7490 165deg,#062b3a 230deg,#22d3ee 300deg,#062b3a 360deg);animation:borderOrbit 4.8s linear infinite}
+.info-inner{position:relative;z-index:1}
+.log-card{border:0;background:#160f08;box-shadow:0 18px 42px #000a,0 0 30px #b453092b}
+.log-card:before{background:conic-gradient(from var(--border-angle),#3b1607 0deg,#b45309 55deg,#f59e0b 105deg,#78350f 165deg,#451a03 230deg,#fbbf24 300deg,#3b1607 360deg);animation:borderOrbit 4.1s linear infinite}
+.log-card h3,.log-list{position:relative;z-index:1}
+body[data-theme="light"] .info-wrap{background:#e0f2fe;box-shadow:0 22px 55px #33415535,0 0 30px #0284c733}
+body[data-theme="light"] .log-card{background:#fffaf0;box-shadow:0 18px 40px #33415530,0 0 28px #d977062b}
+@media(prefers-reduced-motion:reduce){.info-wrap:before,.log-card:before{animation:none}}
+
 /* High-contrast light theme: dark, readable serif text throughout */
 body[data-theme="light"]{color:#111827}
 body[data-theme="light"] h1 .highlight{background:none;color:#10243c;text-shadow:none}
@@ -171,7 +184,7 @@ body[data-theme="light"] .live-indicator{color:#166534!important}
 <body>
 <div class="shell">
 <header class="hero">
-  <div class="avatar" aria-hidden="true"><img src="/12219512.png" alt="SMS logo"></div>
+  <div class="avatar" aria-hidden="true"><img src="./12219512.png" alt="SMS logo"></div>
   <div class="brand"><h1><span class="highlight">SMS Market Maker</span></h1><p class="subtitle">Automated Trading Engine</p></div>
   <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch to day mode" title="Switch theme"><span class="sun" aria-hidden="true">☀️</span><span class="moon" aria-hidden="true">🌙</span></button>
   <span id="connection-dots" class="status-dots connecting" role="img" aria-label="Connecting to DeepX"><i></i><i></i><i></i><i></i></span>
