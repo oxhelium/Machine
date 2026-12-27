@@ -215,18 +215,15 @@ body[data-theme="light"] .live-indicator{color:#166534!important}
 @media(max-width:560px){.hero{padding-bottom:0!important;margin-bottom:0!important}.header-photo{width:52px!important;height:57px!important;top:0!important;right:0!important}}
 /* Make the sani watermark photo circular like the avatar without moving it */
 .header-photo{border-radius:50%!important;object-fit:cover!important;overflow:hidden;clip-path:circle(50% at 50% 50%)}
-/* Continuous multicolor light-trail linking avatar, account-panel edge and sani photo */
+/* One continuous animated route: avatar lap -> sani photo lap -> return to avatar */
 .hero{isolation:isolate;overflow:visible}
-.hero:before,.hero:after{content:"";position:absolute;z-index:6;pointer-events:none;height:2px;border-radius:99px;background:linear-gradient(90deg,#22d3ee,#a78bfa,#f472b6,#facc15,#4ade80,#22d3ee);background-size:280% 100%;filter:drop-shadow(0 0 4px currentColor);animation:headerTrail 3.8s linear infinite}
-.hero:before{left:68px;right:61px;top:34px}
-.hero:after{left:34px;right:30px;top:calc(100% - 1px);animation-duration:3.1s;animation-direction:reverse}
-.avatar{animation:avatarHalo 3.8s linear infinite}
-.header-photo{animation:photoHalo 3.8s linear infinite}
-@keyframes headerTrail{0%{background-position:0% 50%;opacity:.45}50%{background-position:100% 50%;opacity:1}100%{background-position:200% 50%;opacity:.45}}
-@keyframes avatarHalo{0%,100%{box-shadow:0 18px 42px #000b,0 0 0 2px #22d3ee,0 0 13px #22d3ee88,inset 0 0 0 1px #ffffff55}33%{box-shadow:0 18px 42px #000b,0 0 0 2px #a78bfa,0 0 16px #a78bfa,inset 0 0 0 1px #ffffff55}66%{box-shadow:0 18px 42px #000b,0 0 0 2px #f472b6,0 0 16px #f472b6,inset 0 0 0 1px #ffffff55}}
-@keyframes photoHalo{0%,100%{filter:drop-shadow(0 0 3px #22d3ee) drop-shadow(0 0 8px #22d3ee88)}33%{filter:drop-shadow(0 0 3px #a78bfa) drop-shadow(0 0 10px #a78bfa)}66%{filter:drop-shadow(0 0 3px #f472b6) drop-shadow(0 0 10px #f472b6)}}
-@media(max-width:560px){.hero:before{left:57px;right:53px;top:28px;height:1.5px}.hero:after{left:28px;right:26px;top:calc(100% - 1px);height:1.5px}}
-@media(prefers-reduced-motion:reduce){.hero:before,.hero:after,.avatar,.header-photo{animation:none}}
+.header-route{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:7;pointer-events:none}
+.header-route path{fill:none;stroke:url(#header-route-gradient);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:76 924;stroke-dashoffset:1000;filter:drop-shadow(0 0 4px #38bdf8) drop-shadow(0 0 7px #c084fc);animation:routeTravel 8s linear infinite,hueShift 5s linear infinite}
+@keyframes routeTravel{to{stroke-dashoffset:0}}
+@keyframes hueShift{to{filter:hue-rotate(360deg) drop-shadow(0 0 5px #38bdf8)}}
+.avatar,.header-photo{position:relative}
+.header-photo{z-index:1}
+@media(prefers-reduced-motion:reduce){.header-route path{animation:none;stroke-dasharray:none;stroke-dashoffset:0;opacity:.5}}
 
 /* Brand wordmark and footer */
 .sms-mark{display:inline-flex;align-items:baseline;gap:0;white-space:nowrap}
@@ -409,6 +406,24 @@ function applyTheme(theme){
  $("theme-toggle").addEventListener("click",()=>applyTheme(document.body.dataset.theme==="dark"?"light":"dark"));
 })();
 
+function installHeaderRoute(){
+ const hero=document.querySelector(".hero"),avatar=document.querySelector(".avatar"),photo=document.querySelector(".header-photo");
+ if(!hero||!avatar||!photo)return;
+ let svg=hero.querySelector(".header-route");
+ if(!svg){svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("class","header-route");svg.setAttribute("aria-hidden","true");
+  const defs=document.createElementNS("http://www.w3.org/2000/svg","defs"),grad=document.createElementNS("http://www.w3.org/2000/svg","linearGradient");
+  grad.setAttribute("id","header-route-gradient");grad.innerHTML='<stop offset="0%" stop-color="#22d3ee"/><stop offset="25%" stop-color="#a78bfa"/><stop offset="50%" stop-color="#f472b6"/><stop offset="75%" stop-color="#facc15"/><stop offset="100%" stop-color="#4ade80"/>';
+  defs.append(grad);const path=document.createElementNS("http://www.w3.org/2000/svg","path");path.setAttribute("pathLength","1000");svg.append(defs,path);hero.append(svg);
+ }
+ const hr=hero.getBoundingClientRect(),ar=avatar.getBoundingClientRect(),pr=photo.getBoundingClientRect();
+ const ax=ar.left-hr.left+ar.width/2,ay=ar.top-hr.top+ar.height/2,px=pr.left-hr.left+pr.width/2,py=pr.top-hr.top+pr.height/2;
+ const ra=Math.min(ar.width,ar.height)/2+5,rp=Math.min(pr.width,pr.height)/2+5;
+ const sx=ax+ra,sy=ay;
+ const d='M '+sx+' '+sy+' A '+ra+' '+ra+' 0 1 1 '+(ax-ra)+' '+ay+' A '+ra+' '+ra+' 0 1 1 '+sx+' '+sy+
+  ' L '+(px-rp)+' '+py+' A '+rp+' '+rp+' 0 1 1 '+(px+rp)+' '+py+' A '+rp+' '+rp+' 0 1 1 '+(px-rp)+' '+py+' L '+sx+' '+sy;
+ svg.setAttribute("viewBox",'0 0 '+hr.width+' '+hr.height);svg.setAttribute("preserveAspectRatio","none");svg.querySelector("path").setAttribute("d",d);
+}
+installHeaderRoute();window.addEventListener("resize",installHeaderRoute);
 refresh();timer=setInterval(refresh,2000);
 </script>
 </body>
