@@ -256,8 +256,8 @@ body[data-theme="light"] .live-indicator{color:#166534!important}
 .header-route{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:20!important;overflow:visible!important;pointer-events:none!important}
 .header-route .route-dot{fill:var(--dot-color)!important;opacity:.08;filter:drop-shadow(0 0 2px var(--dot-color));animation:routeDotTravel 4.2s linear infinite!important}
 .header-route .route-ring-dot{opacity:.08;animation:routeRingFlash 4.2s linear infinite!important}
-@keyframes routeDotTravel{0%,100%{opacity:.08}1%,7%{opacity:1}9%{opacity:.08}}
-@keyframes routeRingFlash{0%,100%{opacity:.08}1%,8%{opacity:1}10%{opacity:.08}}
+@keyframes routeDotTravel{0%,100%{opacity:.08}1%,3.5%{opacity:1}5%{opacity:.08}}
+@keyframes routeRingFlash{0%,100%{opacity:.08}1%,4.5%{opacity:1}6%{opacity:.08}}
 
 /* Low-overhead vivid signal dots: fewer SVG nodes, opacity-only animation, no blur filters */
 .avatar,.avatar:before,.avatar img{border-radius:50%!important}
@@ -470,8 +470,9 @@ function installHeaderRoute(){
  let offset=0;
  addDots(topPath,lengths[0],offset,false);offset+=lengths[0]/total*cycle;
  addDots(photoPath,lengths[1],offset,true);offset+=lengths[1]/total*cycle;
- addDots(bottomPath,lengths[2],offset,false);
- // Keep the avatar's existing outline; only the picture receives a circular dot halo.
+ addDots(bottomPath,lengths[2],offset,false);offset+=lengths[2]/total*cycle;
+ // Both endpoints glow as complete halos; the connecting rails pulse dot-by-dot.
+ addDots(avatarPath,lengths[3],cycle,true);
 }
 installHeaderRoute();window.addEventListener("resize",installHeaderRoute);
 refresh();timer=setInterval(refresh,2000);
