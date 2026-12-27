@@ -137,36 +137,38 @@ class MachineEngine:
 
         total = Decimal(0)
         for address in subaccounts:
-            cursor = None
-            for _ in range(20):
-                kwargs = {"address": address, "limit": 500, "start_time": start_ms, "end_time": end_ms}
-                if cursor:
-                    kwargs["cursor"] = cursor
-                response = await asyncio.to_thread(self.api.v1.account.subaccount_perp_trades, **kwargs)
-                payload = response.get("data", response) if isinstance(response, dict) else response
-                if isinstance(payload, list):
-                    items, next_cursor, has_next = payload, None, False
-                elif isinstance(payload, dict):
-                    items = payload.get("items") or payload.get("trades") or payload.get("results") or []
-                    next_cursor = payload.get("nextCursor") or payload.get("next_cursor")
-                    has_next = bool(payload.get("hasNext", payload.get("has_next", bool(next_cursor))))
-                else:
-                    raise ValueError("Perpetual trade history returned an unsupported response")
-                for trade in items:
-                    if not isinstance(trade, dict):
-                        continue
-                    quote_value = next((trade.get(k) for k in ("quoteQty", "quoteAmount", "notional", "quoteVolume") if trade.get(k) not in (None, "")), None)
-                    if quote_value is not None:
-                        total += Decimal(str(quote_value))
+            for endpoint in ("subaccount_perp_trades", "subaccount_spot_trades"):
+                cursor = None
+                for _ in range(20):
+                    kwargs = {"address": address, "limit": 500, "start_time": start_ms, "end_time": end_ms}
+                    if cursor:
+                        kwargs["cursor"] = cursor
+                    method = getattr(self.api.v1.account, endpoint)
+                    response = await asyncio.to_thread(method, **kwargs)
+                    payload = response.get("data", response) if isinstance(response, dict) else response
+                    if isinstance(payload, list):
+                        items, next_cursor, has_next = payload, None, False
+                    elif isinstance(payload, dict):
+                        items = payload.get("items") or payload.get("trades") or payload.get("results") or []
+                        next_cursor = payload.get("nextCursor") or payload.get("next_cursor")
+                        has_next = bool(payload.get("hasNext", payload.get("has_next", bool(next_cursor))))
                     else:
-                        price = next((trade.get(k) for k in ("price", "fillPrice", "avgPrice") if trade.get(k) not in (None, "")), None)
-                        qty = next((trade.get(k) for k in ("qty", "size", "quantity", "filledQty") if trade.get(k) not in (None, "")), None)
-                        if price is None or qty is None:
-                            raise ValueError("Trade history row lacks price/quantity needed for weekly volume")
-                        total += Decimal(str(price)) * Decimal(str(qty))
-                if not has_next or not next_cursor:
-                    break
-                cursor = str(next_cursor)
+                        raise ValueError(f"{endpoint} returned an unsupported response")
+                    for trade in items:
+                        if not isinstance(trade, dict):
+                            continue
+                        quote_value = next((trade.get(k) for k in ("quoteQty", "quoteAmount", "notional", "quoteVolume") if trade.get(k) not in (None, "")), None)
+                        if quote_value is not None:
+                            total += Decimal(str(quote_value))
+                        else:
+                            price = next((trade.get(k) for k in ("price", "fillPrice", "avgPrice") if trade.get(k) not in (None, "")), None)
+                            qty = next((trade.get(k) for k in ("qty", "size", "quantity", "filledQty") if trade.get(k) not in (None, "")), None)
+                            if price is None or qty is None:
+                                raise ValueError(f"{endpoint} row lacks price/quantity needed for weekly volume")
+                            total += Decimal(str(price)) * Decimal(str(qty))
+                    if not has_next or not next_cursor:
+                        break
+                    cursor = str(next_cursor)
         return total
 
     async def start(self) -> None:
