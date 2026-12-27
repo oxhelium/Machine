@@ -63,10 +63,6 @@ async def state():
         "equity": str(engine.equity) if engine.equity is not None else None,
         "quota": engine.quota,
         "total_volume": str(engine.total_volume),
-        "weekly_volume": str(engine.weekly_volume) if engine.weekly_volume is not None else None,
-        "weekly_volume_status": engine.weekly_volume_status,
-        "weekly_volume_source": engine.weekly_volume_source,
-        "weekly_volume_error": engine.weekly_volume_error,
         "mode": engine.effective_mode() if engine.equity is not None else "WAITING",
         "live_trading": engine.live,
         "deepx_connected": engine.async_chain is not None,
@@ -105,7 +101,7 @@ select,button{background:#1a2940;color:#e7edf8;border:1px solid #344660;border-r
 button{cursor:pointer}button:hover{background:#263a58}.pairs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .pair{display:flex;justify-content:space-between;align-items:center}.switch{accent-color:#34d399}
 .logbox{height:260px;overflow:auto;background:#080e19;border:1px solid #243149;border-radius:10px;padding:10px;font:12px ui-monospace,monospace}
-.log{padding:4px 0;border-bottom:1px solid #172235;overflow-wrap:anywhere}.ERROR{color:#fb7185}.WARNING{color:#fbbf24}.INFO{color:#7dd3fc}
+.log{padding:4px 0;border-bottom:1px solid #172235;overflow-wrap:anywhere}.activity-chip{display:inline-block;margin:3px;padding:5px 7px;border:1px solid currentColor;border-radius:7px;font-size:11px}.activity-chip.open{color:#22c55e}.activity-chip.close{color:#3b82f6}.activity-chip.modify{color:#eab308}.activity-chip.error{color:#ef4444}.ERROR{color:#fb7185}.WARNING{color:#fbbf24}.INFO{color:#7dd3fc}
 @media(max-width:760px){.grid{grid-template-columns:repeat(2,1fr)}.pairs{grid-template-columns:repeat(2,1fr)}}
 </style></head><body>
 <header><div><h1>Machine <span class="muted">/ DeepX</span></h1><small>Independent market workers</small></div><span id="mode" class="pill">CONNECTING</span></header>
@@ -115,7 +111,7 @@ button{cursor:pointer}button:hover{background:#263a58}.pairs{display:grid;grid-t
 <div class="card"><div class="label">Quota</div><div id="quota" class="metric">—</div></div>
 <div class="card"><div class="label">Trading Mode</div><div id="live" class="metric">—</div></div>
 <div class="card"><div class="label">Total Volume</div><div id="total" class="metric">—</div></div>
-<div class="card"><div class="label">Weekly Volume (Mon 06:00 BDT)</div><div id="weekly" class="metric">—</div></div>
+<div class="card"><div class="label">Live Activity</div><div id="live-activity" class="metric">Waiting for coin activity…</div></div>
 <div class="card"><div class="label">Subaccount</div><div id="sub" class="metric" style="font-size:13px">—</div></div>
 <div class="card"><div class="label">Active Workers</div><div id="workers" class="metric">0 / 8</div></div>
 </section>
@@ -126,10 +122,21 @@ button{cursor:pointer}button:hover{background:#263a58}.pairs{display:grid;grid-t
 <script>
 const symbols=["BTC","ETH","SOL","DOGE","HYPE","SUI","ZEC","GOLD"];
 async function api(path,body){const r=await fetch(path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error(await r.text());return r.json()}
+function renderLiveActivity(logs){
+ const root=document.getElementById("live-activity");root.replaceChildren();
+ const latest=new Map();
+ for(const item of (logs||[])){
+  const symbol=String(item.symbol||"").toUpperCase(),event=item.event||"";
+  const kind=event==="Open"?"open":event==="Close"?"close":event==="Modify"?"modify":(event==="Error"||item.level==="ERROR")?"error":"";
+  if(symbol&&symbol!=="SYSTEM"&&kind&&!latest.has(symbol))latest.set(symbol,{kind,time:item.time||""});
+ }
+ if(!latest.size){root.textContent="Waiting for coin activity…";return}
+ for(const [symbol,item] of latest){const chip=document.createElement("span");chip.className="activity-chip "+item.kind;chip.textContent=symbol+" · "+item.kind.toUpperCase()+(item.time?" · "+item.time:"");root.append(chip)}
+}
 function renderPairs(data){const el=document.getElementById("pairs");el.innerHTML="";for(const s of symbols){const p=data.pairs[s];const d=document.createElement("div");d.className="card pair";d.innerHTML='<div><b>'+s+'</b><div class="label">'+(p.state||"—")+'</div></div>';const c=document.createElement("input");c.type="checkbox";c.className="switch";c.checked=p.enabled;c.disabled=data.mode==="LOW";c.onchange=()=>api("/api/pairs/"+s,{enabled:c.checked}).catch(alert);d.appendChild(c);el.appendChild(d)}}
 function renderRange(data){const el=document.getElementById("range");if(!el.options.length){for(const r of data.ranges){const o=document.createElement("option");o.value=r.low+"-"+r.high;o.textContent=r.low+" – "+r.high+" USDC";el.appendChild(o)}}el.value=data.selected_range.low+"-"+data.selected_range.high;el.disabled=data.mode==="LOW"}
 async function saveRange(){const [low,high]=document.getElementById("range").value.split("-").map(Number);try{await api("/api/range",{low,high});document.getElementById("range-note").textContent="Saved";}catch(e){alert(e.message)}}
-async function refresh(){try{const d=await api("/api/state");document.getElementById("wallet").textContent=d.wallet;document.getElementById("equity").textContent=d.equity??"Unavailable";document.getElementById("quota").textContent=JSON.stringify(d.quota);document.getElementById("live").textContent=d.live_trading?"LIVE":"DISABLED";document.getElementById("total").textContent=d.total_volume;document.getElementById("weekly").textContent=d.weekly_volume;document.getElementById("sub").textContent=d.subaccount;document.getElementById("mode").textContent=d.mode+" EQUITY MODE";document.getElementById("workers").textContent=Object.values(d.pairs).filter(p=>p.state!=="starting"&&p.state!=="not_configured").length+" / 8";renderPairs(d);renderRange(d);document.getElementById("logs").innerHTML=d.logs.map(x=>'<div class="log '+x.level+'">'+x.time+' | '+x.level+' | '+x.symbol+' | '+x.message.replaceAll("<","&lt;")+'</div>').join("")}catch(e){console.error(e)}}
+async function refresh(){try{const d=await api("/api/state");document.getElementById("wallet").textContent=d.wallet;document.getElementById("equity").textContent=d.equity??"Unavailable";document.getElementById("quota").textContent=JSON.stringify(d.quota);document.getElementById("live").textContent=d.live_trading?"LIVE":"DISABLED";document.getElementById("total").textContent=d.total_volume;renderLiveActivity(d.logs);document.getElementById("sub").textContent=d.subaccount;document.getElementById("mode").textContent=d.mode+" EQUITY MODE";document.getElementById("workers").textContent=Object.values(d.pairs).filter(p=>p.state!=="starting"&&p.state!=="not_configured").length+" / 8";renderPairs(d);renderRange(d);document.getElementById("logs").innerHTML=d.logs.map(x=>'<div class="log '+x.level+'">'+x.time+' | '+x.level+' | '+x.symbol+' | '+x.message.replaceAll("<","&lt;")+'</div>').join("")}catch(e){console.error(e)}}
 refresh();setInterval(refresh,2000);
 </script></body></html>
 """
