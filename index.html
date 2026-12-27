@@ -200,6 +200,11 @@ body[data-theme="light"] .log-row.error,body[data-theme="light"] .log-row.warnin
 body[data-theme="light"] .log-row.system{color:#334155!important}
 body[data-theme="light"] .live-indicator{color:#166534!important}
 
+
+/* Final header-to-account alignment: no empty spacer below the avatar */
+.hero{padding-bottom:0!important;margin-bottom:0!important;min-height:0!important}
+.header-photo{width:60px!important;height:68px!important;top:0!important;right:0!important}
+@media(max-width:560px){.hero{padding-bottom:0!important;margin-bottom:0!important}.header-photo{width:52px!important;height:57px!important;top:0!important;right:0!important}}
 /* Brand wordmark and footer */
 .sms-mark{display:inline-flex;align-items:baseline;gap:0;white-space:nowrap}
 .sms-mark .small-m{font-size:.68em;line-height:1;display:inline-block;transform:translateY(-.10em);margin:0 .015em}
