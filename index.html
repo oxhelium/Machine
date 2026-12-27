@@ -218,11 +218,12 @@ body[data-theme="light"] .live-indicator{color:#166534!important}
 /* One continuous animated route: avatar lap -> sani photo lap -> return to avatar */
 .hero{isolation:isolate;overflow:visible}
 .header-route{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:7;pointer-events:none}
-.header-route path{fill:none;stroke:url(#header-route-gradient);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:76 924;stroke-dashoffset:1000;filter:drop-shadow(0 0 4px #38bdf8) drop-shadow(0 0 7px #c084fc);animation:routeTravel 8s linear infinite,hueShift 5s linear infinite}
-@keyframes routeTravel{to{stroke-dashoffset:0}}
-@keyframes hueShift{to{filter:hue-rotate(360deg) drop-shadow(0 0 5px #38bdf8)}}
-.avatar,.header-photo{position:relative}
-.header-photo{z-index:1}
+.header-route path{fill:none;stroke:url(#header-route-gradient);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:165 835;stroke-dashoffset:1000;filter:drop-shadow(0 0 5px #38bdf8) drop-shadow(0 0 10px #c084fc);animation:routeTravel 3.2s linear infinite,hueShift 2.4s linear infinite}
+@keyframes routeTravel{from{stroke-dashoffset:1000}to{stroke-dashoffset:0}}
+@keyframes hueShift{to{filter:hue-rotate(360deg) drop-shadow(0 0 7px #38bdf8)}}
+.avatar{position:relative}
+.header-photo{position:absolute!important;right:0!important;top:0!important;z-index:2!important}
+@media(max-width:560px){.header-photo{right:0!important;top:0!important}}
 @media(prefers-reduced-motion:reduce){.header-route path{animation:none;stroke-dasharray:none;stroke-dashoffset:0;opacity:.5}}
 
 /* Brand wordmark and footer */
