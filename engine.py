@@ -51,10 +51,11 @@ class MachineEngine:
         # Keep transaction tickets whose outcome is uncertain; never duplicate-submit.
         self.uncertain_orders: dict[str, Any] = {}
         self.reconcile_hold_until: dict[str, float] = {}
+        self._weekly_volume_last_fetch = 0.0
 
     @staticmethod
     def _short_error(message: str) -> str:
-        match = re.search(r"chain error\\s+(\\d+_\\d+)\\s+\\(([^)]+)\\)", message, re.I)
+        match = re.search(r"chain error\s+(\d+_\d+)\s+\(([^)]+)\)", message, re.I)
         if match:
             return f"Chain error {match.group(1)} ({match.group(2)})"
         lowered = message.lower()
@@ -283,8 +284,9 @@ class MachineEngine:
         weekly = data.get("weeklyVolumeUsd") if isinstance(data, dict) else None
         if weekly is not None:
             self.weekly_volume = Decimal(str(weekly))
-        else:
+        elif time.monotonic() - self._weekly_volume_last_fetch >= 30 or self.weekly_volume is None:
             self.weekly_volume = await self._weekly_volume_from_trades()
+            self._weekly_volume_last_fetch = time.monotonic()
 
     async def account_loop(self) -> None:
         while not self._stop.is_set():
