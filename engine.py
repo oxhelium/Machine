@@ -284,9 +284,14 @@ class MachineEngine:
         weekly = data.get("weeklyVolumeUsd") if isinstance(data, dict) else None
         if weekly is not None:
             self.weekly_volume = Decimal(str(weekly))
-        elif time.monotonic() - self._weekly_volume_last_fetch >= 30 or self.weekly_volume is None:
-            self.weekly_volume = await self._weekly_volume_from_trades()
             self._weekly_volume_last_fetch = time.monotonic()
+        elif time.monotonic() - self._weekly_volume_last_fetch >= 30 or self.weekly_volume is None:
+            try:
+                self.weekly_volume = await self._weekly_volume_from_trades()
+            except Exception as exc:
+                self.add_log("ERROR", "ACCOUNT", f"Weekly volume calculation failed: {type(exc).__name__}: {exc}")
+            finally:
+                self._weekly_volume_last_fetch = time.monotonic()
 
     async def account_loop(self) -> None:
         while not self._stop.is_set():
