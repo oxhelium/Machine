@@ -290,7 +290,7 @@ async function refresh(){
  try{
   const [d,h]=await Promise.all([api("/api/state"),api("/healthz")]);latestState=d;
   $("wallet").textContent=shortAddress(d.wallet);$("equity").textContent=number2(d.equity);
-  $("quota").textContent=quotaText(d.quota);$("total").textContent=number0(d.total_volume);$("weekly").textContent=number0(d.weekly_volume);
+  $("quota").textContent=quotaText(d.quota);$("total").textContent=number0(d.total_volume);const weeklyEl=$("weekly");weeklyEl.textContent=d.weekly_volume!==null&&d.weekly_volume!==undefined?number0(d.weekly_volume):(d.weekly_volume_status==="error"?"Unavailable":"Calculating…");weeklyEl.title=d.weekly_volume_error||("Weekly volume source: "+(d.weekly_volume_source||"loading"));
   $("workers").textContent=(d.worker_count??0)+" / 8";
   const ready=!!h.deepx_connected&&!!h.live_trading&&!!h.startup_reconciled;
   setConnection(!!h.deepx_connected,false);
