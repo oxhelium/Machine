@@ -99,3 +99,25 @@ def test_week_start_uses_configured_weekly_boundary():
     start_ms, end_ms = MachineEngine._week_start_ms()
     assert start_ms < end_ms
     assert end_ms - start_ms <= 7 * 24 * 60 * 60 * 1000
+
+
+def test_weekly_volume_aggregates_perp_spot_and_all_pages():
+    import asyncio
+    from types import SimpleNamespace
+
+    class FakeAccount:
+        def wallet_subaccounts(self, *, address):
+            return {"data": [{"address": "sub-1"}]}
+
+        def subaccount_perp_trades(self, **kwargs):
+            if kwargs.get("cursor") == "perp-page-2":
+                return {"data": [{"price": "50", "qty": "1"}], "hasMore": False}
+            return {"data": [{"price": "100", "qty": "2"}], "hasMore": True, "nextCursor": "perp-page-2"}
+
+        def subaccount_spot_trades(self, **kwargs):
+            return {"data": [{"price": "10", "qty": "3", "quoteQty": "30"}], "hasMore": False}
+
+    engine = MachineEngine()
+    engine.wallet = "wallet"
+    engine.api = SimpleNamespace(v1=SimpleNamespace(account=FakeAccount()))
+    assert asyncio.run(engine._weekly_volume_from_trades()) == Decimal("280")
