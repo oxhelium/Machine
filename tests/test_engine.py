@@ -83,3 +83,19 @@ def test_high_equity_post_only_is_enabled():
     engine = MachineEngine()
     engine.equity = Decimal("500")
     assert engine._post_only() == 1
+
+
+def test_short_warning_log_is_compact():
+    message = "Worker supervisor started but PRIVATE_KEY/SUBACCOUNT are missing; configure host secrets to connect."
+    assert MachineEngine._short_message(message, "WARNING") == "Host configuration missing"
+
+
+def test_short_error_keeps_chain_code_without_verbose_payload():
+    message = "RPC failed: chain error 22_13 (OrderNotFound) with payload " + ("x" * 500)
+    assert MachineEngine._short_message(message, "ERROR") == "Chain error 22_13 (OrderNotFound)"
+
+
+def test_week_start_uses_configured_weekly_boundary():
+    start_ms, end_ms = MachineEngine._week_start_ms()
+    assert start_ms < end_ms
+    assert end_ms - start_ms <= 7 * 24 * 60 * 60 * 1000
