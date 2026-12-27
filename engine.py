@@ -57,7 +57,7 @@ class MachineEngine:
     def _short_message(message: str, level: str = "ERROR") -> str:
         raw = str(message or "").replace("\n", " ").strip()
         lowered = raw.lower()
-        match = re.search(r"chain error\s+(\d+_\d+)\s+\\(([^)]+)\\)", raw, re.I)
+        match = re.search(r"chain error\s+(\d+_\d+)\s+\(([^)]+)\)", raw, re.I)
         if match:
             return f"Chain error {match.group(1)} ({match.group(2)})"
         if "submissiontimeout" in lowered or "submission_timeout" in lowered:
