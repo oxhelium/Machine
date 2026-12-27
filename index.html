@@ -251,6 +251,38 @@ body[data-theme="light"] .live-indicator{color:#166534!important}
 @keyframes routeRingPulse{0%,100%{opacity:.12;filter:drop-shadow(0 0 1px var(--dot-color))}4%,13%{opacity:1;filter:drop-shadow(0 0 6px var(--dot-color)) drop-shadow(0 0 11px var(--dot-color))}18%{opacity:.12}}
 @media(prefers-reduced-motion:reduce){.header-route .route-dot{animation-duration:3.8s!important}}
 
+
+/* Perfect circular avatar and brighter, stronger signal lights */
+.avatar,.avatar:before,.avatar img{
+ border-radius:50%!important;
+}
+.avatar{
+ width:68px!important;height:68px!important;flex:0 0 68px!important;
+ overflow:hidden!important;
+ clip-path:circle(50% at 50% 50%)!important;
+}
+.avatar:before{inset:-3px!important}
+.avatar img{
+ width:100%!important;height:100%!important;
+ object-fit:cover!important;padding:0!important;
+}
+.header-route .route-dot{
+ opacity:.22!important;
+ filter:brightness(1.9) saturate(2.1) drop-shadow(0 0 4px var(--dot-color)) drop-shadow(0 0 9px var(--dot-color)) drop-shadow(0 0 15px var(--dot-color))!important;
+}
+.header-route .route-ring-dot{opacity:.24!important}
+@keyframes routeDotPulse{
+ 0%,100%{opacity:.22;filter:brightness(1.7) saturate(2) drop-shadow(0 0 3px var(--dot-color)) drop-shadow(0 0 7px var(--dot-color))}
+ 4%,11%{opacity:1;filter:brightness(2.3) saturate(2.4) drop-shadow(0 0 6px var(--dot-color)) drop-shadow(0 0 13px var(--dot-color)) drop-shadow(0 0 22px var(--dot-color))}
+ 16%{opacity:.22}
+}
+@keyframes routeRingPulse{
+ 0%,100%{opacity:.24;filter:brightness(1.8) saturate(2.1) drop-shadow(0 0 4px var(--dot-color))}
+ 4%,13%{opacity:1;filter:brightness(2.4) saturate(2.5) drop-shadow(0 0 7px var(--dot-color)) drop-shadow(0 0 15px var(--dot-color)) drop-shadow(0 0 24px var(--dot-color))}
+ 18%{opacity:.24}
+}
+@media(max-width:560px){.avatar{width:57px!important;height:57px!important;flex-basis:57px!important}}
+
 </style>
 </head>
 <body>
