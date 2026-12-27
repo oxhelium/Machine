@@ -26,7 +26,7 @@ h1 .highlight{background:linear-gradient(100deg,#fff 5%,#8be7ff 48%,#b9a6ff 90%)
 .status-dots i:nth-child(1){animation-delay:0s}.status-dots i:nth-child(2){animation-delay:.18s}.status-dots i:nth-child(3){animation-delay:.36s}.status-dots i:nth-child(4){animation-delay:.54s}
 @keyframes dotFlow{0%,100%{opacity:.28;transform:scale(.78)}45%{opacity:1;transform:scale(1.18)}}
 .info-wrap{position:relative;padding:1px;border-radius:23px;background:linear-gradient(135deg,#5eead455,#60a5fa22,#a78bfa55);box-shadow:0 24px 70px #0008,0 0 36px #3b82f622}
-.info-inner{position:relative;isolation:isolate;overflow:hidden;border-radius:22px;background:linear-gradient(145deg,rgba(17,27,45,.97),rgba(9,15,27,.98));padding:20px}.info-inner:after{content:"";position:absolute;z-index:0;right:10px;bottom:-8px;width:clamp(175px,28vw,270px);height:clamp(245px,39vw,365px);background-image:url("/sani.png?v=20261227-2");background-position:center 38%;background-size:contain;background-repeat:no-repeat;opacity:.38;filter:saturate(1.08) contrast(1.05);mix-blend-mode:normal;mask-image:linear-gradient(to bottom,transparent 0%,#000 8%,#000 88%,transparent 100%);pointer-events:none}.info-inner .section-head,.info-inner .metrics{position:relative;z-index:1}
+.info-inner{position:relative;isolation:isolate;overflow:hidden;border-radius:22px;background:linear-gradient(145deg,rgba(17,27,45,.97),rgba(9,15,27,.98));padding:20px}.info-inner .section-head,.info-inner .metrics{position:relative;z-index:1}.info-inner:after{content:none!important}.header-photo{position:absolute;z-index:3;right:4px;top:91px;width:78px;height:104px;object-fit:contain;object-position:center top;opacity:.92;filter:drop-shadow(0 5px 12px #0008);pointer-events:none}
 .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 15px}
 .section-head h2{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:1.7px;color:#dbeafe}
 .section-head small{color:var(--muted);font-size:10px}
@@ -144,12 +144,12 @@ body[data-theme="dark"] .theme-toggle .moon{opacity:1;background:#334155}
 body,body *{font-family:Georgia,"Times New Roman",serif!important;font-weight:900!important;font-synthesis:weight}
 body{font-weight:900!important}
 h1,h2,h3,.label,.value,.coin,.coin-state,.range-label,.range-trigger,.range-option,.apply-btn,.footer,.subtitle,.log-list,.log-row,.live-indicator{font-weight:900!important}
-.hero{justify-content:flex-start;padding-bottom:43px}
+.hero{justify-content:flex-start;padding-bottom:204px}
 .status-dots{right:2px;top:0}
 .theme-toggle{right:2px;top:47px;width:58px;height:36px;z-index:2}
 .theme-toggle .sun,.theme-toggle .moon{font-family:Arial,sans-serif!important;font-weight:900!important}
 @media(max-width:560px){
- .hero{padding-bottom:41px}
+ .hero{padding-bottom:190px}.header-photo{top:84px;width:70px;height:94px}
  .status-dots{right:0;top:0}
  .theme-toggle{right:0;top:45px;width:54px;height:34px}
 }
@@ -214,6 +214,7 @@ body[data-theme="light"] .live-indicator{color:#166534!important}
   <div class="brand"><h1><span class="highlight"><span class="sms-mark">S<span class="small-m">m</span>S</span> Market Maker</span></h1><p class="subtitle">Automated Trading Engine</p></div>
   <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch to day mode" title="Switch theme"><span class="sun" aria-hidden="true">☀️</span><span class="moon" aria-hidden="true">🌙</span></button>
   <span id="connection-dots" class="status-dots connecting" role="img" aria-label="Connecting to DeepX"><i></i><i></i><i></i><i></i></span>
+  <img class="header-photo" src="/sani.png?v=20261227-3" alt="" aria-hidden="true">
 </header>
 
 <section class="info-wrap">
