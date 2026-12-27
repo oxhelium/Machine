@@ -271,6 +271,31 @@ body[data-theme="light"] .live-indicator{color:#166534!important}
 @keyframes routeRingPulse{0%,100%{opacity:.3}4%,13%{opacity:1}18%{opacity:.3}}
 @media(max-width:560px){.avatar{width:57px!important;height:57px!important;flex-basis:57px!important}}
 
+
+/* Light-theme contrast and compact header controls; reserve the photo's corner */
+body[data-theme="light"] .sms-art text{
+  fill:#123b59!important;
+  stroke:#075985!important;
+  stroke-opacity:.72!important;
+}
+body[data-theme="light"] .sms-art{
+  filter:drop-shadow(0 1px 2px #0f172a55) drop-shadow(0 0 5px #38bdf855)!important;
+}
+.brand{flex:1 1 auto;min-width:0;padding-right:58px;box-sizing:border-box}
+.brand h1{min-width:0}
+.status-dots{gap:3px!important;padding:3px 5px!important}
+.status-dots i{width:4px!important;height:4px!important}
+.theme-toggle{min-width:32px!important;width:32px!important;height:20px!important;padding:0 2px!important;gap:0!important;font-size:10px!important}
+.theme-toggle .sun,.theme-toggle .moon{width:12px!important;height:14px!important;font-size:10px!important}
+@media(max-width:560px){
+  .brand{padding-right:49px}
+  .brand h1{gap:4px!important}
+  .status-dots{gap:2px!important;padding:2px 4px!important}
+  .status-dots i{width:3.5px!important;height:3.5px!important}
+  .theme-toggle{min-width:28px!important;width:28px!important;height:18px!important;padding:0 1px!important}
+  .theme-toggle .sun,.theme-toggle .moon{width:11px!important;height:13px!important;font-size:9px!important}
+}
+
 </style>
 </head>
 <body>
