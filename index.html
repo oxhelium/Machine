@@ -454,7 +454,7 @@ function installHeaderRoute(){
  const topPath=makePath('M '+avatarUpper.x+' '+avatarUpper.y+' L '+avatarUpper.x+' '+topY+' L '+photoUpper.x+' '+topY+' L '+photoUpper.x+' '+photoUpper.y);
  const photoPath=makePath('M '+photoUpper.x+' '+photoUpper.y+' A '+rp+' '+rp+' 0 1 1 '+photoLower.x+' '+photoLower.y+' A '+rp+' '+rp+' 0 1 1 '+photoUpper.x+' '+photoUpper.y);
  const bottomPath=makePath('M '+photoLower.x+' '+photoLower.y+' L '+photoLower.x+' '+bottomY+' L '+avatarLower.x+' '+bottomY+' L '+avatarLower.x+' '+avatarLower.y);
- const avatarPath=makePath('M '+avatarLower.x+' '+avatarLower.y+' A '+ra+' '+ra+' 0 1 1 '+avatarUpper.x+' '+avatarUpper.y+' A '+ra+' '+ra+' 0 1 1 '+avatarLower.x+' '+avatarLower.y);
+ const avatarPath=makePath('M '+avatarLower.x+' '+avatarLower.y+' A '+ra+' '+ra+' 0 1 1 '+avatarUpper.x+' '+avatarUpper.y+' A '+ra+' '+ra+' 0 0 1 '+avatarLower.x+' '+avatarLower.y);
  const segments=[topPath,photoPath,bottomPath,avatarPath],lengths=segments.map(p=>p.getTotalLength()),total=lengths.reduce((a,b)=>a+b,0),cycle=4.2;
  svg.setAttribute("viewBox",'0 0 '+hr.width+' '+hr.height);svg.setAttribute("preserveAspectRatio","none");svg.innerHTML="";
  const addDots=(path,length,offset,ring)=>{
