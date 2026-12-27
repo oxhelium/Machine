@@ -272,28 +272,32 @@ function renderRange(d){
  for(const x of menu.children)x.setAttribute("aria-selected",String(x.dataset.value===selectedRange.low+"-"+selectedRange.high));
  trigger.disabled=d.mode==="LOW";$("save").disabled=d.mode==="LOW";
 }
+let knownActivityKeys=null,activityClearTimer=null,activitySequence=0;
+function activityKey(item){
+ return [item.time||"",item.event||"",item.symbol||"",item.level||"",item.message||"",item.price||"",item.quantity||"",item.side||""].join("|");
+}
 function renderLiveActivity(logs){
- const root=$("live-activity");root.replaceChildren();
- const latest=new Map();
- for(const item of (logs||[])){
-  const symbol=String(item.symbol||"").toUpperCase();
-  const event=item.event||"";
-  let kind="";
-  if(event==="Open")kind="open";
-  else if(event==="Close")kind="close";
-  else if(event==="Modify")kind="modify";
-  else if(event==="Error"||item.level==="ERROR")kind="error";
-  if(symbol&&symbol!=="SYSTEM"&&kind&&!latest.has(symbol))latest.set(symbol,{kind,time:item.time||""});
- }
- if(!latest.size){const empty=document.createElement("span");empty.className="activity-empty";empty.textContent="Waiting for coin activity…";root.append(empty);return}
- for(const [symbol,item] of latest){
-  const chip=document.createElement("span");chip.className="activity-chip "+item.kind;
-  const name=document.createElement("b");name.textContent=symbol;
-  const event=document.createElement("span");event.textContent=item.kind.toUpperCase();
-  chip.append(name,event);
-  if(item.time){const time=document.createElement("small");time.className="activity-time";time.textContent=item.time;chip.append(time)}
-  root.append(chip);
- }
+ const root=$("live-activity"),items=logs||[];
+ const currentKeys=new Set(items.map(activityKey));
+ if(knownActivityKeys===null){knownActivityKeys=currentKeys;root.replaceChildren();return}
+ const fresh=items.filter(item=>!knownActivityKeys.has(activityKey(item)));
+ knownActivityKeys=currentKeys;
+ if(!fresh.length)return;
+ const item=fresh[fresh.length-1],symbol=String(item.symbol||"").toUpperCase(),event=item.event||"";
+ let kind="";
+ if(event==="Open")kind="open";
+ else if(event==="Close")kind="close";
+ else if(event==="Modify")kind="modify";
+ else if(event==="Error"||item.level==="ERROR")kind="error";
+ if(!symbol||symbol==="SYSTEM"||!kind)return;
+ const chip=document.createElement("span");chip.className="activity-chip "+kind;
+ const name=document.createElement("b");name.textContent=symbol;
+ const action=document.createElement("span");action.textContent=kind.toUpperCase();
+ chip.append(name,action);
+ root.replaceChildren(chip);
+ const sequence=++activitySequence;
+ if(activityClearTimer)clearTimeout(activityClearTimer);
+ activityClearTimer=setTimeout(()=>{if(sequence===activitySequence)root.replaceChildren()},2200);
 }
 function renderLogs(logs){
  const root=$("execution-logs");root.replaceChildren();
