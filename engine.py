@@ -168,10 +168,15 @@ class MachineEngine:
                     else:
                         raise ValueError(f"{endpoint} returned an unsupported response")
                     next_cursor = meta.get("nextCursor") or meta.get("next_cursor") or outer.get("nextCursor") or outer.get("next_cursor")
-                    has_next = bool(meta.get("hasMore", meta.get("has_more",
-                                      meta.get("hasNext", meta.get("has_next",
-                                      outer.get("hasMore", outer.get("has_more",
-                                      outer.get("hasNext", outer.get("has_next", bool(next_cursor)))))))))
+                    page_flag = None
+                    for source in (meta, outer):
+                        for key in ("hasMore", "has_more", "hasNext", "has_next"):
+                            if key in source:
+                                page_flag = source[key]
+                                break
+                        if page_flag is not None:
+                            break
+                    has_next = bool(page_flag) if page_flag is not None else bool(next_cursor)
                     if not isinstance(items, list):
                         raise ValueError(f"{endpoint} returned invalid trade rows")
                     for trade in items:
