@@ -386,32 +386,6 @@ class MachineEngine:
         summary = await asyncio.to_thread(self.api.v1.account.quota_summary, wallet=self.wallet)
         data = summary.get("data", summary) if isinstance(summary,dict) else {}
         self.total_volume = Decimal(str(data["totalVolumeUsd"])) if data.get("totalVolumeUsd") is not None else None
-        weekly = None
-        if isinstance(data, dict):
-            weekly = next((data.get(key) for key in (
-                "weeklyVolumeUsd", "weekly_volume_usd", "weekVolumeUsd",
-                "weeklyVolume", "weekly_volume", "weekVolume",
-                "volumeThisWeekUsd", "volume_this_week_usd",
-            ) if data.get(key) not in (None, "")), None)
-        if weekly is not None:
-            self.weekly_volume = Decimal(str(weekly))
-            self.weekly_volume_status = "ok"
-            self.weekly_volume_source = "quota_summary"
-            self.weekly_volume_error = None
-            self._weekly_volume_last_fetch = time.monotonic()
-        elif time.monotonic() - self._weekly_volume_last_fetch >= 30 or self.weekly_volume is None:
-            self.weekly_volume_status = "loading"
-            try:
-                self.weekly_volume = await self._weekly_volume_from_trades()
-                self.weekly_volume_status = "ok"
-                self.weekly_volume_source = "trade_history"
-                self.weekly_volume_error = None
-            except Exception as exc:
-                self.weekly_volume_status = "error"
-                self.weekly_volume_error = f"{type(exc).__name__}: {exc}"[:240]
-                self.add_log("WARNING", "ACCOUNT", f"Weekly volume unavailable: {self.weekly_volume_error}")
-            finally:
-                self._weekly_volume_last_fetch = time.monotonic()
 
     async def account_loop(self) -> None:
         while not self._stop.is_set():
