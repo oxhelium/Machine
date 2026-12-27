@@ -332,6 +332,27 @@ body[data-theme="light"] .music-signal i{box-shadow:0 0 5px currentColor!importa
 @media(max-width:560px){.music-signal{height:12px!important;gap:1.5px!important}.music-signal i{height:11px!important;width:1.7px!important;flex-basis:1.7px!important}}
 @media(prefers-reduced-motion:reduce){.music-signal i{animation:signalBounce2026 .62s ease-in-out infinite alternate!important}}
 
+
+/* Refined sizing: taller equalizer and slightly larger, balanced header indicators */
+.subtitle{min-height:18px!important;align-items:center!important}
+.music-signal{height:18px!important;gap:2px!important}
+.music-signal i{height:17px!important}
+@media(max-width:560px){
+  .music-signal{height:16px!important}
+  .music-signal i{height:15px!important}
+}
+.status-dots{padding:4px 6px!important;gap:3px!important;min-height:18px!important;box-sizing:border-box!important}
+.status-dots i{width:5px!important;height:5px!important;flex:0 0 5px!important}
+.theme-toggle{width:36px!important;min-width:36px!important;height:24px!important;min-height:24px!important;padding:1px 3px!important;font-size:12px!important}
+.theme-toggle .sun,.theme-toggle .moon{width:14px!important;height:17px!important;font-size:11px!important}
+@media(max-width:560px){
+  .status-dots{padding:3px 5px!important;gap:2.5px!important;min-height:17px!important}
+  .status-dots i{width:4.5px!important;height:4.5px!important;flex-basis:4.5px!important}
+  .theme-toggle{width:32px!important;min-width:32px!important;height:22px!important;min-height:22px!important;padding:1px 2px!important}
+  .theme-toggle .sun,.theme-toggle .moon{width:12px!important;height:15px!important;font-size:10px!important}
+  .brand{padding-right:53px!important}
+}
+
 </style>
 </head>
 <body>
