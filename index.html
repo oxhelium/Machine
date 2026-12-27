@@ -252,6 +252,13 @@ body[data-theme="light"] .live-indicator{color:#166534!important}
 @media(prefers-reduced-motion:reduce){.header-route .route-dot{animation-duration:3.8s!important}}
 
 
+/* Correct sequential dots: one-by-one on parallel rails, simultaneous halos at avatar/photo */
+.header-route{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:20!important;overflow:visible!important;pointer-events:none!important}
+.header-route .route-dot{fill:var(--dot-color)!important;opacity:.08;filter:drop-shadow(0 0 2px var(--dot-color));animation:routeDotTravel 4.2s linear infinite!important}
+.header-route .route-ring-dot{opacity:.08;animation:routeRingFlash 4.2s linear infinite!important}
+@keyframes routeDotTravel{0%,100%{opacity:.08}1%,7%{opacity:1}9%{opacity:.08}}
+@keyframes routeRingFlash{0%,100%{opacity:.08}1%,8%{opacity:1}10%{opacity:.08}}
+
 /* Low-overhead vivid signal dots: fewer SVG nodes, opacity-only animation, no blur filters */
 .avatar,.avatar:before,.avatar img{border-radius:50%!important}
 .avatar{width:68px!important;height:68px!important;flex:0 0 68px!important;overflow:hidden!important;clip-path:circle(50% at 50% 50%)!important}
@@ -438,31 +445,33 @@ function installHeaderRoute(){
  const hr=hero.getBoundingClientRect(),ar=avatar.getBoundingClientRect(),pr=photo.getBoundingClientRect(),tr=heading.getBoundingClientRect(),sr=subtitle.getBoundingClientRect();
  const ax=ar.left-hr.left+ar.width/2,ay=ar.top-hr.top+ar.height/2,px=pr.left-hr.left+pr.width/2,py=pr.top-hr.top+pr.height/2;
  const ra=Math.min(ar.width,ar.height)/2+5,rp=Math.min(pr.width,pr.height)/2+5;
- const leftAvatar=ax+ra,rightPhoto=px-rp;
- const topRoute=Math.max(-7,tr.top-hr.top-7),bottomRoute=sr.bottom-hr.top+8;
  const NS="http://www.w3.org/2000/svg",colors=["#ff1744","#ff6d00","#ffd600","#76ff03","#00e676","#00e5ff","#2979ff","#651fff","#d500f9","#f50057"];
+ const topY=Math.max(0,tr.top-hr.top-5),bottomY=Math.min(hr.height,sr.bottom-hr.top+7);
+ // Parallel horizontal runs: upper line leaves avatar toward photo; lower line returns to avatar.
+ const avatarUpper={x:ax+ra*.72,y:ay-ra*.70},avatarLower={x:ax+ra*.72,y:ay+ra*.70};
+ const photoUpper={x:px,y:py-rp},photoLower={x:px,y:py+rp};
  const makePath=d=>{const p=document.createElementNS(NS,"path");p.setAttribute("d",d);return p;};
- const topPath=makePath('M '+leftAvatar+' '+ay+' C '+(leftAvatar+24)+' '+topRoute+', '+(rightPhoto-24)+' '+topRoute+', '+rightPhoto+' '+py);
- const photoPath=makePath('M '+rightPhoto+' '+py+' A '+rp+' '+rp+' 0 1 1 '+(px+rp)+' '+py+' A '+rp+' '+rp+' 0 1 1 '+rightPhoto+' '+py);
- const bottomPath=makePath('M '+rightPhoto+' '+py+' C '+(rightPhoto-24)+' '+bottomRoute+', '+(leftAvatar+24)+' '+bottomRoute+', '+leftAvatar+' '+ay);
- const avatarPath=makePath('M '+leftAvatar+' '+ay+' A '+ra+' '+ra+' 0 1 1 '+(ax-ra)+' '+ay+' A '+ra+' '+ra+' 0 1 1 '+leftAvatar+' '+ay);
- const segments=[topPath,photoPath,bottomPath,avatarPath],lengths=segments.map(p=>p.getTotalLength()),total=lengths.reduce((a,b)=>a+b,0),cycle=3.8;
+ const topPath=makePath('M '+avatarUpper.x+' '+avatarUpper.y+' L '+avatarUpper.x+' '+topY+' L '+photoUpper.x+' '+topY+' L '+photoUpper.x+' '+photoUpper.y);
+ const photoPath=makePath('M '+photoUpper.x+' '+photoUpper.y+' A '+rp+' '+rp+' 0 1 1 '+photoLower.x+' '+photoLower.y+' A '+rp+' '+rp+' 0 1 1 '+photoUpper.x+' '+photoUpper.y);
+ const bottomPath=makePath('M '+photoLower.x+' '+photoLower.y+' L '+photoLower.x+' '+bottomY+' L '+avatarLower.x+' '+bottomY+' L '+avatarLower.x+' '+avatarLower.y);
+ const avatarPath=makePath('M '+avatarLower.x+' '+avatarLower.y+' A '+ra+' '+ra+' 0 1 1 '+avatarUpper.x+' '+avatarUpper.y+' A '+ra+' '+ra+' 0 1 1 '+avatarLower.x+' '+avatarLower.y);
+ const segments=[topPath,photoPath,bottomPath,avatarPath],lengths=segments.map(p=>p.getTotalLength()),total=lengths.reduce((a,b)=>a+b,0),cycle=4.2;
  svg.setAttribute("viewBox",'0 0 '+hr.width+' '+hr.height);svg.setAttribute("preserveAspectRatio","none");svg.innerHTML="";
  const addDots=(path,length,offset,ring)=>{
-  const count=Math.max(ring?12:3,Math.round(length/(ring?15:17)));
+  const count=Math.max(ring?16:4,Math.round(length/(ring?13:13)));
   for(let n=0;n<count;n++){
    const distance=(n/count)*length,pt=path.getPointAtLength(distance),dot=document.createElementNS(NS,"circle");
-   dot.setAttribute("cx",pt.x);dot.setAttribute("cy",pt.y);dot.setAttribute("r",ring?3.2:3);dot.setAttribute("class",ring?"route-dot route-ring-dot":"route-dot");
-   dot.style.setProperty("--dot-color",colors[(n+(ring?2:0))%colors.length]);
+   dot.setAttribute("cx",pt.x);dot.setAttribute("cy",pt.y);dot.setAttribute("r",ring?3.1:2.8);dot.setAttribute("class",ring?"route-dot route-ring-dot":"route-dot");
+   dot.style.setProperty("--dot-color",colors[n%colors.length]);
    const delay=ring?offset:offset+(distance/length)*(length/total)*cycle;
-   dot.style.animationDelay=delay.toFixed(3)+"s";svg.append(dot);
+   dot.style.animationDelay=(-delay).toFixed(3)+"s";svg.append(dot);
   }
  };
  let offset=0;
  addDots(topPath,lengths[0],offset,false);offset+=lengths[0]/total*cycle;
  addDots(photoPath,lengths[1],offset,true);offset+=lengths[1]/total*cycle;
  addDots(bottomPath,lengths[2],offset,false);
- // All avatar-ring dots flash together as one complete halo at the start of each cycle.
+ // Avatar halo flashes together at the cycle boundary.
  addDots(avatarPath,lengths[3],0,true);
 }
 installHeaderRoute();window.addEventListener("resize",installHeaderRoute);
