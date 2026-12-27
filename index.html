@@ -243,6 +243,11 @@ body[data-theme="light"] .live-indicator{color:#166534!important}
 .theme-toggle{position:static!important;flex:0 0 auto;width:auto!important;height:26px!important;min-width:42px;padding:2px 5px!important;gap:2px!important;border-radius:99px!important;font-size:13px!important;box-shadow:0 4px 12px #0005!important}
 .theme-toggle .sun,.theme-toggle .moon{width:16px!important;height:19px!important;font-size:12px!important}
 @media(max-width:560px){.brand h1{gap:5px}.status-dots{gap:3px;padding:4px 5px}.status-dots i{width:5px;height:5px}.theme-toggle{min-width:37px;height:23px!important;padding:1px 3px!important}.theme-toggle .sun,.theme-toggle .moon{width:14px!important;height:17px!important;font-size:11px!important}}
+/* Route correction: travel above SMS Market Maker, circle sani.png, return below subtitle, circle avatar; no trailing tail */
+.header-route{z-index:8!important;overflow:visible!important}
+.header-route path{stroke-width:2.8!important;stroke-dasharray:18 982!important;stroke-dashoffset:1000!important;stroke-linecap:round!important;animation:routeTravel 5.8s linear infinite,hueShift 2.4s linear infinite!important}
+@media(prefers-reduced-motion:reduce){.header-route path{animation:routeTravel 5.8s linear infinite,hueShift 2.4s linear infinite!important;stroke-dasharray:18 982!important;stroke-dashoffset:1000!important;opacity:1!important}}
+
 </style>
 </head>
 <body>
@@ -411,20 +416,27 @@ function applyTheme(theme){
 })();
 
 function installHeaderRoute(){
- const hero=document.querySelector(".hero"),avatar=document.querySelector(".avatar"),photo=document.querySelector(".header-photo");
- if(!hero||!avatar||!photo)return;
+ const hero=document.querySelector(".hero"),avatar=document.querySelector(".avatar"),photo=document.querySelector(".header-photo"),brand=document.querySelector(".brand"),heading=brand&&brand.querySelector("h1"),subtitle=brand&&brand.querySelector(".subtitle");
+ if(!hero||!avatar||!photo||!heading||!subtitle)return;
  let svg=hero.querySelector(".header-route");
  if(!svg){svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("class","header-route");svg.setAttribute("aria-hidden","true");
   const defs=document.createElementNS("http://www.w3.org/2000/svg","defs"),grad=document.createElementNS("http://www.w3.org/2000/svg","linearGradient");
   grad.setAttribute("id","header-route-gradient");grad.innerHTML='<stop offset="0%" stop-color="#22d3ee"/><stop offset="25%" stop-color="#a78bfa"/><stop offset="50%" stop-color="#f472b6"/><stop offset="75%" stop-color="#facc15"/><stop offset="100%" stop-color="#4ade80"/>';
   defs.append(grad);const path=document.createElementNS("http://www.w3.org/2000/svg","path");path.setAttribute("pathLength","1000");svg.append(defs,path);hero.append(svg);
  }
- const hr=hero.getBoundingClientRect(),ar=avatar.getBoundingClientRect(),pr=photo.getBoundingClientRect();
+ const hr=hero.getBoundingClientRect(),ar=avatar.getBoundingClientRect(),pr=photo.getBoundingClientRect(),tr=heading.getBoundingClientRect(),sr=subtitle.getBoundingClientRect();
  const ax=ar.left-hr.left+ar.width/2,ay=ar.top-hr.top+ar.height/2,px=pr.left-hr.left+pr.width/2,py=pr.top-hr.top+pr.height/2;
  const ra=Math.min(ar.width,ar.height)/2+5,rp=Math.min(pr.width,pr.height)/2+5;
- const sx=ax+ra,sy=ay;
- const d='M '+sx+' '+sy+' A '+ra+' '+ra+' 0 1 1 '+(ax-ra)+' '+ay+' A '+ra+' '+ra+' 0 1 1 '+sx+' '+sy+
-  ' L '+(px-rp)+' '+py+' A '+rp+' '+rp+' 0 1 1 '+(px+rp)+' '+py+' A '+rp+' '+rp+' 0 1 1 '+(px-rp)+' '+py+' L '+sx+' '+sy;
+ const leftAvatar=ax+ra,rightPhoto=px-rp;
+ const topRoute=Math.max(-7,tr.top-hr.top-7),bottomRoute=sr.bottom-hr.top+8;
+ // One short moving dash: above the wordmark -> one photo lap -> below subtitle -> one avatar lap.
+ const d='M '+leftAvatar+' '+ay+
+  ' C '+(leftAvatar+24)+' '+topRoute+', '+(rightPhoto-24)+' '+topRoute+', '+rightPhoto+' '+py+
+  ' A '+rp+' '+rp+' 0 1 1 '+(px+rp)+' '+py+
+  ' A '+rp+' '+rp+' 0 1 1 '+rightPhoto+' '+py+
+  ' C '+(rightPhoto-24)+' '+bottomRoute+', '+(leftAvatar+24)+' '+bottomRoute+', '+leftAvatar+' '+ay+
+  ' A '+ra+' '+ra+' 0 1 1 '+(ax-ra)+' '+ay+
+  ' A '+ra+' '+ra+' 0 1 1 '+leftAvatar+' '+ay;
  svg.setAttribute("viewBox",'0 0 '+hr.width+' '+hr.height);svg.setAttribute("preserveAspectRatio","none");svg.querySelector("path").setAttribute("d",d);
 }
 installHeaderRoute();window.addEventListener("resize",installHeaderRoute);
