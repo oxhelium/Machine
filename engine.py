@@ -144,7 +144,7 @@ class MachineEngine:
                 if addresses:
                     subaccounts = list(dict.fromkeys(addresses))
         except Exception:
-            pass
+            self.add_log("WARNING", "ACCOUNT", "Wallet subaccounts unavailable; weekly volume uses configured subaccount only")
 
         total = Decimal(0)
         for address in subaccounts:
