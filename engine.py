@@ -54,32 +54,43 @@ class MachineEngine:
         self._weekly_volume_last_fetch = 0.0
 
     @staticmethod
-    def _short_error(message: str) -> str:
-        match = re.search(r"chain error\s+(\d+_\d+)\s+\(([^)]+)\)", message, re.I)
+    def _short_message(message: str, level: str = "ERROR") -> str:
+        raw = str(message or "").replace("\\n", " ").strip()
+        lowered = raw.lower()
+        match = re.search(r"chain error\\s+(\\d+_\\d+)\\s+\\(([^)]+)\\)", raw, re.I)
         if match:
             return f"Chain error {match.group(1)} ({match.group(2)})"
-        lowered = message.lower()
         if "submissiontimeout" in lowered or "submission_timeout" in lowered:
-            return "Transaction submission timeout — outcome unknown"
+            return "Submit timeout — checking transaction"
         if "inclusiontimeout" in lowered or "inclusion_timeout" in lowered:
-            return "Transaction inclusion timeout — outcome unknown"
+            return "Inclusion timeout — checking transaction"
         if "finalizationtimeout" in lowered or "finalization_timeout" in lowered:
-            return "Transaction finalization timeout — outcome unknown"
+            return "Finalization timeout — checking transaction"
         if "ordernotfound" in lowered or "order not found" in lowered:
             return "Chain error 22_13 (OrderNotFound)"
         if "outcome unknown" in lowered or "outcome uncertain" in lowered:
-            return "Transaction outcome unknown — reconciliation pending"
-        first = message.split(":", 1)[0].strip()
-        return (first or "Execution error")[:96]
+            return "Transaction outcome unknown — reconciling"
+        if level == "WARNING":
+            if "private_key" in lowered or "subaccount" in lowered:
+                return "Host configuration missing"
+            if "retry" in lowered or "reconnect" in lowered:
+                return "Connection retry scheduled"
+        raw = re.sub(r"0x[a-fA-F0-9]{16,}", "[tx]", raw)
+        raw = re.sub(r"https?://\\S+", "[endpoint]", raw)
+        raw = re.sub(r"\\s+", " ", raw)
+        raw = raw.split(" Traceback", 1)[0].split(" | ", 1)[0].strip()
+        if ":" in raw and len(raw) > 72:
+            raw = raw.split(":", 1)[0].strip()
+        return (raw or ("Warning" if level == "WARNING" else "Execution error"))[:64]
 
     def add_log(self, level: str, symbol: str, message: str) -> None:
-        event = "Error" if level == "ERROR" else "System"
-        display_message = self._short_error(message) if level == "ERROR" else message
+        event = "Error" if level == "ERROR" else "Warning" if level == "WARNING" else "System"
+        display_message = self._short_message(message, level)
         item = {"time": time.strftime("%H:%M:%S"), "level": level, "symbol": symbol,
                 "message": display_message, "event": event}
         self.logs.append(item)
         self.logs[:] = self.logs[-50:]
-        getattr(log, level.lower() if level.lower() in ("info","warning","error") else "info")("%s %s %s", symbol, level, message)
+        getattr(log, level.lower() if level.lower() in ("info","warning","error") else "info")("%s %s %s", symbol, level, display_message)
 
     @staticmethod
     def _format_raw(raw: int, decimals: int, step_raw: int) -> str:
@@ -145,30 +156,45 @@ class MachineEngine:
                         kwargs["cursor"] = cursor
                     method = getattr(self.api.v1.account, endpoint)
                     response = await asyncio.to_thread(method, **kwargs)
-                    payload = response.get("data", response) if isinstance(response, dict) else response
+                    # DeepX may place pagination beside a top-level data array,
+                    # or inside data as {trades, hasMore, nextCursor}. Preserve both.
+                    outer = response if isinstance(response, dict) else {}
+                    payload = outer.get("data", response) if isinstance(response, dict) else response
                     if isinstance(payload, list):
-                        items, next_cursor, has_next = payload, None, False
+                        items, meta = payload, outer
                     elif isinstance(payload, dict):
-                        items = payload.get("items") or payload.get("trades") or payload.get("results") or []
-                        next_cursor = payload.get("nextCursor") or payload.get("next_cursor")
-                        has_next = bool(payload.get("hasNext", payload.get("has_next", bool(next_cursor))))
+                        items = payload.get("trades") or payload.get("items") or payload.get("results") or payload.get("data") or []
+                        meta = payload
                     else:
                         raise ValueError(f"{endpoint} returned an unsupported response")
+                    next_cursor = meta.get("nextCursor") or meta.get("next_cursor") or outer.get("nextCursor") or outer.get("next_cursor")
+                    has_next = bool(meta.get("hasMore", meta.get("has_more",
+                                      meta.get("hasNext", meta.get("has_next",
+                                      outer.get("hasMore", outer.get("has_more",
+                                      outer.get("hasNext", outer.get("has_next", bool(next_cursor)))))))))
+                    if not isinstance(items, list):
+                        raise ValueError(f"{endpoint} returned invalid trade rows")
                     for trade in items:
                         if not isinstance(trade, dict):
                             continue
-                        quote_value = next((trade.get(k) for k in ("quoteQty", "quoteAmount", "notional", "quoteVolume") if trade.get(k) not in (None, "")), None)
-                        if quote_value is not None:
+                        quote_value = trade.get("quoteQty") if endpoint == "subaccount_spot_trades" else None
+                        if quote_value in (None, ""):
+                            quote_value = next((trade.get(k) for k in ("quoteAmount", "notional", "quoteVolume") if trade.get(k) not in (None, "")), None)
+                        if quote_value not in (None, ""):
                             total += Decimal(str(quote_value))
                         else:
                             price = next((trade.get(k) for k in ("price", "fillPrice", "avgPrice") if trade.get(k) not in (None, "")), None)
-                            qty = next((trade.get(k) for k in ("qty", "size", "quantity", "filledQty") if trade.get(k) not in (None, "")), None)
+                            qty = next((trade.get(k) for k in ("qty", "quantity", "size", "filledQty") if trade.get(k) not in (None, "")), None)
                             if price is None or qty is None:
-                                raise ValueError(f"{endpoint} row lacks price/quantity needed for weekly volume")
+                                raise ValueError(f"{endpoint} trade missing price/qty")
                             total += Decimal(str(price)) * Decimal(str(qty))
-                    if not has_next or not next_cursor:
+                    if not has_next:
                         break
+                    if not next_cursor:
+                        raise ValueError(f"{endpoint} indicates more pages but has no nextCursor")
                     cursor = str(next_cursor)
+                else:
+                    raise ValueError(f"{endpoint} pagination exceeded 20 pages")
         return total
 
     async def start(self) -> None:
@@ -283,15 +309,16 @@ class MachineEngine:
         summary = await asyncio.to_thread(self.api.v1.account.quota_summary, wallet=self.wallet)
         data = summary.get("data", summary) if isinstance(summary,dict) else {}
         self.total_volume = Decimal(str(data["totalVolumeUsd"])) if data.get("totalVolumeUsd") is not None else None
-        weekly = data.get("weeklyVolumeUsd") if isinstance(data, dict) else None
+        weekly = next((data.get(key) for key in ("weeklyVolumeUsd", "weekly_volume_usd", "weekVolumeUsd") if isinstance(data, dict) and data.get(key) not in (None, "")), None)
         if weekly is not None:
             self.weekly_volume = Decimal(str(weekly))
             self._weekly_volume_last_fetch = time.monotonic()
         elif time.monotonic() - self._weekly_volume_last_fetch >= 30 or self.weekly_volume is None:
             try:
+                # Aggregate both perp and spot fills across wallet subaccounts.
                 self.weekly_volume = await self._weekly_volume_from_trades()
             except Exception as exc:
-                self.add_log("ERROR", "ACCOUNT", f"Weekly volume calculation failed: {type(exc).__name__}: {exc}")
+                self.add_log("WARNING", "ACCOUNT", f"Weekly volume unavailable: {type(exc).__name__}: {exc}")
             finally:
                 self._weekly_volume_last_fetch = time.monotonic()
 
