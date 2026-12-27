@@ -143,3 +143,54 @@ def test_weekly_volume_reads_nested_items_and_snake_case_quote_amount():
     engine.wallet = "wallet"
     engine.api = SimpleNamespace(v1=SimpleNamespace(account=FakeAccount()))
     assert asyncio.run(engine._weekly_volume_from_trades()) == Decimal("32.25")
+
+
+
+def test_weekly_volume_supports_more_than_twenty_pages():
+    import asyncio
+    from types import SimpleNamespace
+
+    class FakeAccount:
+        def wallet_subaccounts(self, *, address):
+            return {"data": [{"address": "sub-many-pages"}]}
+
+        def subaccount_perp_trades(self, **kwargs):
+            cursor = kwargs.get("cursor")
+            page = int(cursor) if cursor is not None else 0
+            return {
+                "data": [{"price": "2", "qty": "1"}],
+                "hasNext": page < 20,
+                "nextCursor": str(page + 1) if page < 20 else None,
+            }
+
+        def subaccount_spot_trades(self, **kwargs):
+            return {"items": [], "hasNext": False, "nextCursor": None}
+
+    engine = MachineEngine()
+    engine.wallet = "wallet"
+    engine.api = SimpleNamespace(v1=SimpleNamespace(account=FakeAccount()))
+    assert asyncio.run(engine._weekly_volume_from_trades()) == Decimal("42")
+
+
+def test_weekly_volume_parses_string_false_has_next():
+    import asyncio
+    from types import SimpleNamespace
+
+    class FakeAccount:
+        def wallet_subaccounts(self, *, address):
+            return {"data": [{"address": "sub-string-bool"}]}
+
+        def subaccount_perp_trades(self, **kwargs):
+            return {
+                "data": [{"price": "3", "qty": "2"}],
+                "hasNext": "false",
+                "nextCursor": None,
+            }
+
+        def subaccount_spot_trades(self, **kwargs):
+            return {"items": [], "hasNext": False, "nextCursor": None}
+
+    engine = MachineEngine()
+    engine.wallet = "wallet"
+    engine.api = SimpleNamespace(v1=SimpleNamespace(account=FakeAccount()))
+    assert asyncio.run(engine._weekly_volume_from_trades()) == Decimal("6")
