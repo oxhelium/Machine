@@ -55,9 +55,9 @@ class MachineEngine:
 
     @staticmethod
     def _short_message(message: str, level: str = "ERROR") -> str:
-        raw = str(message or "").replace("\\n", " ").strip()
+        raw = str(message or "").replace("\n", " ").strip()
         lowered = raw.lower()
-        match = re.search(r"chain error\\s+(\\d+_\\d+)\\s+\\(([^)]+)\\)", raw, re.I)
+        match = re.search(r"chain error\s+(\d+_\d+)\s+\\(([^)]+)\\)", raw, re.I)
         if match:
             return f"Chain error {match.group(1)} ({match.group(2)})"
         if "submissiontimeout" in lowered or "submission_timeout" in lowered:
@@ -76,8 +76,8 @@ class MachineEngine:
             if "retry" in lowered or "reconnect" in lowered:
                 return "Connection retry scheduled"
         raw = re.sub(r"0x[a-fA-F0-9]{16,}", "[tx]", raw)
-        raw = re.sub(r"https?://\\S+", "[endpoint]", raw)
-        raw = re.sub(r"\\s+", " ", raw)
+        raw = re.sub(r"https?://\S+", "[endpoint]", raw)
+        raw = re.sub(r"\s+", " ", raw)
         raw = raw.split(" Traceback", 1)[0].split(" | ", 1)[0].strip()
         if ":" in raw and len(raw) > 72:
             raw = raw.split(":", 1)[0].strip()
