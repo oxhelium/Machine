@@ -243,10 +243,11 @@ body[data-theme="light"] .live-indicator{color:#166534!important}
 .theme-toggle{position:static!important;flex:0 0 auto;width:auto!important;height:26px!important;min-width:42px;padding:2px 5px!important;gap:2px!important;border-radius:99px!important;font-size:13px!important;box-shadow:0 4px 12px #0005!important}
 .theme-toggle .sun,.theme-toggle .moon{width:16px!important;height:19px!important;font-size:12px!important}
 @media(max-width:560px){.brand h1{gap:5px}.status-dots{gap:3px;padding:4px 5px}.status-dots i{width:5px;height:5px}.theme-toggle{min-width:37px;height:23px!important;padding:1px 3px!important}.theme-toggle .sun,.theme-toggle .moon{width:14px!important;height:17px!important;font-size:11px!important}}
-/* Route correction: travel above SMS Market Maker, circle sani.png, return below subtitle, circle avatar; no trailing tail */
-.header-route{z-index:8!important;overflow:visible!important}
-.header-route path{stroke-width:2.8!important;stroke-dasharray:18 982!important;stroke-dashoffset:1000!important;stroke-linecap:round!important;animation:routeTravel 5.8s linear infinite,hueShift 2.4s linear infinite!important}
-@media(prefers-reduced-motion:reduce){.header-route path{animation:routeTravel 5.8s linear infinite,hueShift 2.4s linear infinite!important;stroke-dasharray:18 982!important;stroke-dashoffset:1000!important;opacity:1!important}}
+/* High-visibility animated route: saturated colors, clearly moving short dash, no trailing tail */
+.header-route{z-index:20!important;overflow:visible!important;pointer-events:none!important}
+.header-route path{fill:none!important;stroke:url(#header-route-gradient)!important;stroke-width:5!important;stroke-linecap:round!important;stroke-linejoin:round!important;stroke-dasharray:72 928!important;stroke-dashoffset:0!important;filter:drop-shadow(0 0 3px #00e5ff) drop-shadow(0 0 7px #a100ff) drop-shadow(0 0 12px #ff1744)!important;animation:headerDashRun 3.6s linear infinite!important}
+@keyframes headerDashRun{from{stroke-dashoffset:0}to{stroke-dashoffset:-1000}}
+@media(prefers-reduced-motion:reduce){.header-route path{animation:headerDashRun 3.6s linear infinite!important;opacity:1!important}}
 
 </style>
 </head>
@@ -421,7 +422,7 @@ function installHeaderRoute(){
  let svg=hero.querySelector(".header-route");
  if(!svg){svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("class","header-route");svg.setAttribute("aria-hidden","true");
   const defs=document.createElementNS("http://www.w3.org/2000/svg","defs"),grad=document.createElementNS("http://www.w3.org/2000/svg","linearGradient");
-  grad.setAttribute("id","header-route-gradient");grad.innerHTML='<stop offset="0%" stop-color="#22d3ee"/><stop offset="25%" stop-color="#a78bfa"/><stop offset="50%" stop-color="#f472b6"/><stop offset="75%" stop-color="#facc15"/><stop offset="100%" stop-color="#4ade80"/>';
+  grad.setAttribute("id","header-route-gradient");grad.innerHTML='<stop offset="0%" stop-color="#00e5ff"/><stop offset="20%" stop-color="#651fff"/><stop offset="40%" stop-color="#ff1744"/><stop offset="60%" stop-color="#ff9100"/><stop offset="80%" stop-color="#00e676"/><stop offset="100%" stop-color="#00e5ff"/>';
   defs.append(grad);const path=document.createElementNS("http://www.w3.org/2000/svg","path");path.setAttribute("pathLength","1000");svg.append(defs,path);hero.append(svg);
  }
  const hr=hero.getBoundingClientRect(),ar=avatar.getBoundingClientRect(),pr=photo.getBoundingClientRect(),tr=heading.getBoundingClientRect(),sr=subtitle.getBoundingClientRect();
