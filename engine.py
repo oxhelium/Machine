@@ -1,7 +1,9 @@
 from __future__ import annotations
-import asyncio, logging, threading, time, random, json
+import asyncio, logging, threading, time, random, json, re
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
+from zoneinfo import ZoneInfo
 from eth_account import Account
 import deepx_sdk as dx
 from config import settings, SYMBOLS, MARKET_IDS, QUOTE_DECIMALS, LOW_EQUITY_SYMBOLS, MANUAL_RANGES
@@ -50,11 +52,121 @@ class MachineEngine:
         self.uncertain_orders: dict[str, Any] = {}
         self.reconcile_hold_until: dict[str, float] = {}
 
+    @staticmethod
+    def _short_error(message: str) -> str:
+        match = re.search(r"chain error\\s+(\\d+_\\d+)\\s+\\(([^)]+)\\)", message, re.I)
+        if match:
+            return f"Chain error {match.group(1)} ({match.group(2)})"
+        lowered = message.lower()
+        if "submissiontimeout" in lowered or "submission_timeout" in lowered:
+            return "Transaction submission timeout — outcome unknown"
+        if "inclusiontimeout" in lowered or "inclusion_timeout" in lowered:
+            return "Transaction inclusion timeout — outcome unknown"
+        if "finalizationtimeout" in lowered or "finalization_timeout" in lowered:
+            return "Transaction finalization timeout — outcome unknown"
+        if "ordernotfound" in lowered or "order not found" in lowered:
+            return "Chain error 22_13 (OrderNotFound)"
+        if "outcome unknown" in lowered or "outcome uncertain" in lowered:
+            return "Transaction outcome unknown — reconciliation pending"
+        first = message.split(":", 1)[0].strip()
+        return (first or "Execution error")[:96]
+
     def add_log(self, level: str, symbol: str, message: str) -> None:
-        item = {"time": time.strftime("%H:%M:%S"), "level": level, "symbol": symbol, "message": message}
+        event = "Error" if level == "ERROR" else "System"
+        display_message = self._short_error(message) if level == "ERROR" else message
+        item = {"time": time.strftime("%H:%M:%S"), "level": level, "symbol": symbol,
+                "message": display_message, "event": event}
         self.logs.append(item)
         self.logs[:] = self.logs[-50:]
         getattr(log, level.lower() if level.lower() in ("info","warning","error") else "info")("%s %s %s", symbol, level, message)
+
+    @staticmethod
+    def _format_raw(raw: int, decimals: int, step_raw: int) -> str:
+        value = Decimal(int(raw)) / (Decimal(10) ** int(decimals))
+        step = Decimal(int(step_raw)) / (Decimal(10) ** int(decimals))
+        precision = max(0, -step.normalize().as_tuple().exponent)
+        return f"{value:,.{precision}f}"
+
+    def _add_trade_log(self, event: str, symbol: str, side_long: bool,
+                       market: Any, price_raw: int, size_raw: int) -> None:
+        quote_dec = int(getattr(market, "quote_decimal", None) or QUOTE_DECIMALS)
+        base_dec = int(market.base_decimal)
+        price = self._format_raw(price_raw, quote_dec, int(market.order_spec.tick_size))
+        quantity = self._format_raw(size_raw, base_dec, int(market.order_spec.step_size))
+        self.logs.append({
+            "time": time.strftime("%H:%M:%S"), "level": "TRADE",
+            "event": event, "side": "LONG" if side_long else "SHORT",
+            "symbol": symbol, "price": price, "quantity": quantity,
+            "message": f"{event} {symbol}",
+        })
+        self.logs[:] = self.logs[-50:]
+        log.info("%s %s %s %s price=%s quantity=%s", symbol, event, "LONG" if side_long else "SHORT", event, price, quantity)
+
+    @staticmethod
+    def _week_start_ms() -> tuple[int, int]:
+        tz = ZoneInfo(settings.weekly_timezone)
+        now = datetime.now(tz)
+        start = now.replace(hour=settings.weekly_start_hour, minute=0, second=0, microsecond=0)
+        days_back = (now.weekday() - settings.weekly_start_weekday) % 7
+        start -= timedelta(days=days_back)
+        if now < start:
+            start -= timedelta(days=7)
+        return int(start.timestamp() * 1000), int(now.timestamp() * 1000)
+
+    async def _weekly_volume_from_trades(self) -> Decimal:
+        start_ms, end_ms = self._week_start_ms()
+        subaccounts = [settings.subaccount]
+        try:
+            response = await asyncio.to_thread(self.api.v1.account.wallet_subaccounts, address=self.wallet)
+            payload = response.get("data", response) if isinstance(response, dict) else response
+            records = payload.get("items", payload.get("subaccounts", payload)) if isinstance(payload, dict) else payload
+            if isinstance(records, list):
+                addresses = []
+                for item in records:
+                    if isinstance(item, str):
+                        addresses.append(item)
+                    elif isinstance(item, dict):
+                        address = item.get("address") or item.get("subaccount") or item.get("subaccountAddress")
+                        if address:
+                            addresses.append(str(address))
+                if addresses:
+                    subaccounts = list(dict.fromkeys(addresses))
+        except Exception:
+            pass
+
+        total = Decimal(0)
+        for address in subaccounts:
+            cursor = None
+            for _ in range(20):
+                kwargs = {"address": address, "limit": 500, "start_time": start_ms, "end_time": end_ms}
+                if cursor:
+                    kwargs["cursor"] = cursor
+                response = await asyncio.to_thread(self.api.v1.account.subaccount_perp_trades, **kwargs)
+                payload = response.get("data", response) if isinstance(response, dict) else response
+                if isinstance(payload, list):
+                    items, next_cursor, has_next = payload, None, False
+                elif isinstance(payload, dict):
+                    items = payload.get("items") or payload.get("trades") or payload.get("results") or []
+                    next_cursor = payload.get("nextCursor") or payload.get("next_cursor")
+                    has_next = bool(payload.get("hasNext", payload.get("has_next", bool(next_cursor))))
+                else:
+                    raise ValueError("Perpetual trade history returned an unsupported response")
+                for trade in items:
+                    if not isinstance(trade, dict):
+                        continue
+                    quote_value = next((trade.get(k) for k in ("quoteQty", "quoteAmount", "notional", "quoteVolume") if trade.get(k) not in (None, "")), None)
+                    if quote_value is not None:
+                        total += Decimal(str(quote_value))
+                    else:
+                        price = next((trade.get(k) for k in ("price", "fillPrice", "avgPrice") if trade.get(k) not in (None, "")), None)
+                        qty = next((trade.get(k) for k in ("qty", "size", "quantity", "filledQty") if trade.get(k) not in (None, "")), None)
+                        if price is None or qty is None:
+                            raise ValueError("Trade history row lacks price/quantity needed for weekly volume")
+                        total += Decimal(str(price)) * Decimal(str(qty))
+                if not has_next or not next_cursor:
+                    break
+                cursor = str(next_cursor)
+        return total
 
     async def start(self) -> None:
         """Start the host-independent supervisor; it retries RPC connection after boot/restart."""
@@ -168,7 +280,11 @@ class MachineEngine:
         summary = await asyncio.to_thread(self.api.v1.account.quota_summary, wallet=self.wallet)
         data = summary.get("data", summary) if isinstance(summary,dict) else {}
         self.total_volume = Decimal(str(data["totalVolumeUsd"])) if data.get("totalVolumeUsd") is not None else None
-        self.weekly_volume = Decimal(str(data["weeklyVolumeUsd"])) if data.get("weeklyVolumeUsd") is not None else None
+        weekly = data.get("weeklyVolumeUsd") if isinstance(data, dict) else None
+        if weekly is not None:
+            self.weekly_volume = Decimal(str(weekly))
+        else:
+            self.weekly_volume = await self._weekly_volume_from_trades()
 
     async def account_loop(self) -> None:
         while not self._stop.is_set():
@@ -376,10 +492,7 @@ class MachineEngine:
                 self.add_log("ERROR", symbol, f"Order outcome UNKNOWN; duplicate submission blocked pending reconciliation. tx={tx_hash}; {type(exc).__name__}: {exc}")
                 return
             raise
-        self.add_log("INFO", symbol,
-            f"{'CLOSE' if closing else 'OPEN'} {'LONG' if side_long else 'SHORT'} "
-            f"order submitted id={getattr(result, 'order_id', '?')} price_raw={price} size_raw={size} "
-            f"post_only={self._post_only()}")
+        self._add_trade_log("Close" if closing else "Open", symbol, side_long, market, price, size)
 
     async def _modify_order(self, symbol: str, market, order, side_long: bool,
                             remaining_size: int, price: int, closing: bool) -> None:
@@ -404,9 +517,7 @@ class MachineEngine:
                 self.add_log("WARNING", symbol, f"Modify skipped because the old order no longer exists; refreshing position/order state before replacement. {type(exc).__name__}: {exc}")
                 return
             raise
-        self.add_log("INFO", symbol,
-            f"ATOMIC MODIFY {'CLOSE' if closing else 'ENTRY'} old={order.order_id} "
-            f"new={getattr(result, 'order_id', '?')}")
+        self._add_trade_log("Modify", symbol, side_long, market, price, remaining_size)
 
     async def _startup_reconcile(self) -> None:
         """Cancel every account perp order on the managed markets before any new entry."""
