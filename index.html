@@ -1,54 +1,206 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Machine | DeepX Live Trading</title><meta name="theme-color" content="#080d18">
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070b14">
+<title>S &amp; S Market Maker</title>
 <style>
-:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#080d18;color:#e7edf8}*{box-sizing:border-box}
-body{margin:0;padding:16px;max-width:1200px;margin:auto}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:5px 0 16px}
-h1{font-size:24px;margin:0}.muted,small{color:#91a0b8}.pill{border:1px solid #35445d;border-radius:30px;padding:7px 12px;font-size:11px}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.card{background:#111a2a;border:1px solid #263650;border-radius:14px;padding:14px;min-width:0}
-.label{font-size:11px;color:#91a0b8;text-transform:uppercase;letter-spacing:.6px}.metric{font-size:21px;font-weight:750;margin-top:8px;overflow-wrap:anywhere}
-.section{margin-top:12px}.pairs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:12px}
-.pair{display:flex;justify-content:space-between;align-items:center;background:#0b1423;border:1px solid #263650;border-radius:10px;padding:11px}
-.pair small{display:block;margin-top:4px}.switch{width:19px;height:19px;accent-color:#34d399}
-.controls,.connect{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
-input,select,button{background:#192840;color:#e7edf8;border:1px solid #3a4d6b;border-radius:8px;padding:10px}input{flex:1;min-width:200px}button{cursor:pointer}button:disabled,select:disabled{opacity:.45;cursor:not-allowed}
-.notice{padding:11px 13px;border-radius:10px;border:1px solid #35445d;background:#101a2a;color:#cbd5e1;font-size:13px;margin-bottom:12px}
-.notice.bad{border-color:#8a3545;background:#29121a;color:#ffb7c2}.notice.good{border-color:#22664e;background:#10271f;color:#a7f3d0}
-.logbox{height:250px;overflow:auto;background:#080e19;border:1px solid #243149;border-radius:10px;padding:10px;margin-top:10px;font:12px ui-monospace,monospace}
-.log{padding:5px 0;border-bottom:1px solid #172235;overflow-wrap:anywhere}.ERROR{color:#fb7185}.WARNING{color:#fbbf24}.INFO{color:#7dd3fc}
-@media(max-width:760px){body{padding:11px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pairs{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:21px}}
-</style></head><body>
-<header><div><h1>Machine <span class="muted">/ DeepX</span></h1><small>Live trading control panel</small></div><span id="mode" class="pill">BACKEND DISCONNECTED</span></header>
-<div id="notice" class="notice bad">Connecting to this host’s live Machine backend. LIVE status appears only after DeepX connection and startup reconciliation are confirmed.</div>
-<section class="grid section">
-<div class="card"><div class="label">Wallet</div><div id="wallet" class="metric" style="font-size:13px">—</div></div>
-<div class="card"><div class="label">Account Equity (USDC)</div><div id="equity" class="metric">—</div></div>
-<div class="card"><div class="label">Quota</div><div id="quota" class="metric">—</div></div>
-<div class="card"><div class="label">Execution</div><div id="live" class="metric">NOT CONNECTED</div></div>
-<div class="card"><div class="label">Total Volume</div><div id="total" class="metric">—</div></div>
-<div class="card"><div class="label">Weekly Volume</div><div id="weekly" class="metric">—</div></div>
-<div class="card"><div class="label">Subaccount</div><div id="sub" class="metric" style="font-size:13px">—</div></div>
-<div class="card"><div class="label">Active Workers</div><div id="workers" class="metric">—</div></div>
+:root{color-scheme:dark;--bg:#070b14;--panel:#0d1422;--line:rgba(148,163,184,.14);--muted:#8d9bb2;--text:#eef4ff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:26px 16px 34px;background:radial-gradient(ellipse at 50% -18%,#1b3150 0,transparent 44%),radial-gradient(circle at 0 55%,rgba(20,184,166,.07),transparent 28%),var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+.shell{width:min(1160px,100%);margin:0 auto}
+.hero{display:flex;align-items:center;justify-content:center;gap:17px;margin:4px 0 25px;text-align:left}
+.avatar{width:68px;height:68px;flex:0 0 68px;border-radius:22px;display:grid;place-items:center;position:relative;background:linear-gradient(140deg,#152e4d,#111b30 55%,#162c39);box-shadow:0 12px 36px #0009,inset 0 0 0 1px #70e1d766}
+.avatar:before{content:"";position:absolute;inset:-3px;border-radius:24px;background:conic-gradient(from 0deg,#38bdf8,#a78bfa,#34d399,#38bdf8);z-index:-1;filter:blur(1px)}
+.avatar span{font-size:22px;font-weight:950;letter-spacing:-2px;background:linear-gradient(110deg,#fff,#75e3ff 55%,#a7f3d0);color:transparent;background-clip:text}
+h1{margin:0;font-size:clamp(25px,5vw,38px);line-height:1.08;font-weight:900;letter-spacing:-1.25px}
+h1 .highlight{background:linear-gradient(100deg,#fff 5%,#8be7ff 48%,#b9a6ff 90%);color:transparent;background-clip:text;text-shadow:0 0 30px #55caff30}
+.subtitle{margin:7px 0 0;color:#9baac1;font-size:12px;letter-spacing:2.8px;text-transform:uppercase;font-weight:700}
+.status-pill{position:absolute;right:0;top:2px;padding:7px 11px;border-radius:99px;border:1px solid #33445c;background:#101a2b;color:#9eacc2;font-size:10px;font-weight:800;letter-spacing:1px}
+.info-wrap{position:relative;padding:1px;border-radius:23px;background:linear-gradient(135deg,#5eead455,#60a5fa22,#a78bfa55);box-shadow:0 24px 70px #0008,0 0 36px #3b82f622}
+.info-inner{border-radius:22px;background:linear-gradient(145deg,rgba(17,27,45,.97),rgba(9,15,27,.98));padding:20px}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 15px}
+.section-head h2{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:1.7px;color:#dbeafe}
+.section-head small{color:var(--muted);font-size:10px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+.metric{position:relative;overflow:hidden;min-width:0;min-height:100px;padding:14px 15px;border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.012));box-shadow:0 8px 24px #0003,inset 0 1px #ffffff08}
+.metric:after{content:"";position:absolute;width:90px;height:90px;right:-38px;top:-44px;border-radius:50%;background:var(--glow);filter:blur(26px);opacity:.28;pointer-events:none}
+.metric .label{position:relative;z-index:1;color:#98a8bf;font-size:10px;text-transform:uppercase;letter-spacing:1.15px;font-weight:800}
+.metric .value{position:relative;z-index:1;margin-top:12px;color:var(--tone);font-size:clamp(17px,2.2vw,23px);font-weight:850;line-height:1.15;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.metric.wallet .value,.metric.sub .value{font-size:12px;line-height:1.5;word-break:break-all}
+.metric.quota .value{font-size:clamp(17px,2vw,21px)}
+.metric.live .value{font-size:17px}
+.wallet{--tone:#67e8f9;--glow:#06b6d4}.equity{--tone:#6ee7a5;--glow:#10b981}.quota{--tone:#c4b5fd;--glow:#8b5cf6}.live{--tone:#fb7185;--glow:#f43f5e}.total{--tone:#fbbf24;--glow:#f59e0b}.weekly{--tone:#f0abfc;--glow:#d946ef}.sub{--tone:#93c5fd;--glow:#3b82f6}.workers{--tone:#5eead4;--glow:#14b8a6}
+.control-frame{position:relative;margin-top:19px;padding:1px;border-radius:22px;isolation:isolate;overflow:hidden;box-shadow:0 22px 65px #0009,0 0 38px #0ea5e922}
+.control-frame:before{content:"";position:absolute;z-index:-2;inset:-160%;background:conic-gradient(from 0deg,transparent 0 28%,#38bdf8 34%,#a78bfa 43%,#34d399 53%,transparent 61% 100%);animation:orbit 5s linear infinite}
+.control-frame:after{content:"";position:absolute;z-index:-1;inset:1px;border-radius:21px;background:#0b1220}
+@keyframes orbit{to{transform:rotate(360deg)}}
+.control-inner{position:relative;padding:19px;border-radius:21px;background:linear-gradient(145deg,rgba(15,25,42,.98),rgba(7,13,24,.99))}
+.control-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:15px}
+.control-top h2{margin:0;font-size:14px;letter-spacing:1.4px;text-transform:uppercase}
+.live-indicator{display:inline-flex;align-items:center;gap:7px;color:#86efac;font-size:10px;font-weight:800;letter-spacing:1px}
+.live-indicator i{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 12px #4ade80;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.35;box-shadow:0 0 2px #4ade80}}
+.pairs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.pair{display:flex;align-items:center;justify-content:space-between;gap:9px;min-width:0;padding:13px 14px;border-radius:14px;border:1px solid #263750;background:linear-gradient(135deg,#15233a,#0d1728);box-shadow:0 8px 20px #0004,inset 0 1px #ffffff08;transition:transform .2s,border-color .2s,box-shadow .2s}
+.pair:hover{transform:translateY(-2px);border-color:#52729a;box-shadow:0 12px 24px #0006}
+.coin{font-size:13px;font-weight:900;letter-spacing:.5px}.coin-state{margin-top:4px;color:#8092ad;font-size:9px;text-transform:uppercase;letter-spacing:.6px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toggle{position:relative;width:48px;height:27px;flex:0 0 48px;border:1px solid #475569;border-radius:99px;background:#263449;padding:3px;cursor:pointer;transition:background .2s,border-color .2s;box-shadow:inset 0 2px 5px #0007}
+.toggle:after{content:"";display:block;width:19px;height:19px;border-radius:50%;background:linear-gradient(145deg,#fff,#aab7c9);box-shadow:0 2px 7px #0008;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.toggle[aria-checked="true"]{background:linear-gradient(100deg,#059669,#34d399);border-color:#6ee7b7;box-shadow:0 0 16px #10b98144,inset 0 1px #ffffff55}
+.toggle[aria-checked="true"]:after{transform:translateX(21px);background:linear-gradient(145deg,#fff,#d1fae5)}
+.toggle:disabled{opacity:.4;cursor:not-allowed}
+.range-row{display:flex;align-items:center;gap:13px;margin-top:17px;padding-top:15px;border-top:1px solid #ffffff12}
+.range-label{color:#9aabc2;font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;white-space:nowrap}
+.range-select{position:relative;min-width:220px}
+.range-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border:1px solid #ffffff27;border-radius:12px;background:linear-gradient(135deg,#ffffff16,#ffffff08);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:#e5f3ff;font-size:12px;font-weight:700;box-shadow:0 8px 22px #0005,inset 0 1px #ffffff18;cursor:pointer}
+.chevron{color:#7dd3fc;font-size:15px;transition:transform .2s}.range-trigger[aria-expanded="true"] .chevron{transform:rotate(180deg)}
+.range-menu{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 8px);padding:7px;border:1px solid #8ba7c755;border-radius:14px;background:rgba(13,23,40,.86);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);box-shadow:0 22px 55px #000b;max-height:260px;overflow:auto}
+.range-menu[hidden]{display:none}
+.range-option{display:block;width:100%;padding:10px 11px;border:0;border-radius:9px;background:transparent;color:#cbd8ea;text-align:left;font-size:12px;cursor:pointer}
+.range-option:hover,.range-option[aria-selected="true"]{background:linear-gradient(90deg,#2563eb55,#8b5cf633);color:#fff}
+.apply-btn{padding:11px 17px;border:1px solid #5eead477;border-radius:12px;background:linear-gradient(110deg,#0f766e,#2563eb);color:#fff;font-size:11px;font-weight:900;letter-spacing:.7px;cursor:pointer;box-shadow:0 8px 20px #0e749044;transition:transform .2s,filter .2s}
+.apply-btn:hover{transform:translateY(-1px);filter:brightness(1.15)}.apply-btn:disabled{opacity:.5;cursor:not-allowed}
+.range-note{font-size:10px;color:#86efac}
+.logs-area{margin-top:21px}
+.logs-title{margin:0 0 12px;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:#dbeafe}
+.log-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.log-card{min-width:0;padding:13px;border:1px solid #263750;border-radius:15px;background:linear-gradient(145deg,#111b2c,#0a111e);box-shadow:0 12px 30px #0005}
+.log-card h3{display:flex;align-items:center;gap:8px;margin:0 0 9px;font-size:11px;letter-spacing:1.1px;text-transform:uppercase}
+.log-card.open h3{color:#a5f3fc}.log-card.close h3{color:#bef264}.log-card.modify h3{color:#93c5fd}.log-card.error h3{color:#c49a6c}
+.log-list{height:150px;overflow:auto;padding-right:3px;font:11px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+.log-row{padding:6px 7px;margin:0 0 5px;border-radius:7px;background:#ffffff05;overflow-wrap:anywhere;border-left:2px solid currentColor}
+.log-row.long{color:#4ade80}.log-row.short{color:#fb7185}.log-row.close{color:#a3e635}.log-row.modify{color:#60a5fa}.log-row.error{color:#b68a5c}.log-row.system{color:#a5b4c9}
+.empty{padding:9px;color:#687991;font-size:10px}
+.footer{text-align:center;margin:20px 0 0;color:#52627a;font-size:9px;letter-spacing:1.6px;text-transform:uppercase}
+@media(max-width:800px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.pairs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){body{padding:18px 10px 26px}.hero{justify-content:flex-start;margin:4px 6px 20px;gap:13px}.avatar{width:57px;height:57px;flex-basis:57px;border-radius:18px}.avatar:before{border-radius:20px}h1{font-size:25px}.subtitle{font-size:9px;letter-spacing:2px}.info-inner{padding:13px}.metrics{gap:8px}.metric{min-height:88px;padding:12px}.metric .value{margin-top:10px}.control-inner{padding:14px}.pairs{gap:8px}.pair{padding:11px}.range-row{align-items:stretch;flex-wrap:wrap;gap:9px}.range-label{width:100%}.range-select{flex:1;min-width:0}.apply-btn{white-space:nowrap}.log-grid{grid-template-columns:1fr}.log-list{height:132px}.status-pill{font-size:8px;padding:6px 8px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="hero">
+  <div class="avatar" aria-hidden="true"><span>S&amp;S</span></div>
+  <div class="brand"><h1><span class="highlight">S &amp; S Market Maker</span></h1><p class="subtitle">Automated Trading Engine</p></div>
+  <span id="mode" class="status-pill">CONNECTING</span>
+</header>
+
+<section class="info-wrap">
+ <div class="info-inner">
+  <div class="section-head"><h2>Account Information</h2><small id="network">DeepX · Testnet</small></div>
+  <div class="metrics">
+   <div class="metric wallet"><div class="label">Wallet Address</div><div class="value" id="wallet">—</div></div>
+   <div class="metric equity"><div class="label">Account Equity · USDC</div><div class="value" id="equity">—</div></div>
+   <div class="metric quota"><div class="label">Quota · Remaining / Unclaimed</div><div class="value" id="quota">— / —</div></div>
+   <div class="metric live"><div class="label">Execution Status</div><div class="value" id="live">CONNECTING</div></div>
+   <div class="metric total"><div class="label">Total Volume · USDC</div><div class="value" id="total">—</div></div>
+   <div class="metric weekly"><div class="label">Weekly Volume · USDC</div><div class="value" id="weekly">—</div></div>
+   <div class="metric sub"><div class="label">Subaccount</div><div class="value" id="sub">—</div></div>
+   <div class="metric workers"><div class="label">Active Workers</div><div class="value" id="workers">0 / 8</div></div>
+  </div>
+ </div>
 </section>
-<section class="card section"><b>Live market controls</b><div id="pairs" class="pairs"></div>
-<div class="controls"><label class="label" for="range">Order notional range</label><select id="range"></select><button id="save">Apply to live backend</button><span id="range-note" class="muted"></span></div>
-<small>Pair OFF blocks new entries; existing position exits remain managed by the backend. Under $500 equity, backend low-equity rules take precedence.</small></section>
-<section class="card section"><div style="display:flex;justify-content:space-between"><b>Live backend logs</b><small>Last 50 · refresh 2s</small></div><div id="logs" class="logbox">Waiting for backend connection…</div></section>
+
+<section class="control-frame">
+ <div class="control-inner">
+  <div class="control-top"><h2>Live Control</h2><span class="live-indicator"><i></i> LIVE CONTROL</span></div>
+  <div class="pairs" id="pairs"></div>
+  <div class="range-row">
+   <span class="range-label">Notional Range</span>
+   <div class="range-select">
+    <button type="button" id="range-trigger" class="range-trigger" aria-expanded="false"><span id="range-label">Select range</span><span class="chevron">⌄</span></button>
+    <div id="range-menu" class="range-menu" hidden></div>
+   </div>
+   <button type="button" class="apply-btn" id="save">APPLY</button>
+   <span class="range-note" id="range-note"></span>
+  </div>
+ </div>
+</section>
+
+<section class="logs-area">
+ <h2 class="logs-title">Execution Logs</h2>
+ <div class="log-grid">
+  <div class="log-card open"><h3>▣ Open Order Logs</h3><div class="log-list" id="open-logs"><div class="empty">Waiting for orders…</div></div></div>
+  <div class="log-card close"><h3>▣ Close Order Logs</h3><div class="log-list" id="close-logs"><div class="empty">Waiting for closes…</div></div></div>
+  <div class="log-card modify"><h3>▣ Modified Order Logs</h3><div class="log-list" id="modify-logs"><div class="empty">Waiting for modifications…</div></div></div>
+  <div class="log-card error"><h3>▣ Error Logs</h3><div class="log-list" id="error-logs"><div class="empty">No errors reported.</div></div></div>
+ </div>
+</section>
+<div class="footer">S &amp; S · Automated Execution</div>
+</div>
+
 <script>
-const symbols=["BTC","ETH","SOL","DOGE","HYPE","SUI","ZEC","GOLD"];const apiBase="";let timer=null;
+"use strict";
+const symbols=["BTC","ETH","SOL","DOGE","HYPE","SUI","ZEC","GOLD"];
 const $=id=>document.getElementById(id);
-async function api(path,body){const headers={"Content-Type":"application/json"};const r=await fetch(apiBase+path,{method:body?"POST":"GET",headers,body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error(await r.text());return r.json()}
-function setStatus(label,msg,kind){$("mode").textContent=label;$("notice").textContent=msg;$("notice").className="notice "+(kind||"")}
-async function connect(){try{const h=await api("/healthz");if(!h.status)throw new Error("Backend health check failed");await refresh();if(timer)clearInterval(timer);timer=setInterval(refresh,2000)}catch(e){setStatus("CONNECTION FAILED",e.message+" — confirm this host has finished deploying.","bad");$("live").textContent="NOT CONNECTED"}}
-function renderPairs(d){const el=$("pairs");el.replaceChildren();for(const s of symbols){const p=d.pairs[s];const box=document.createElement("div");box.className="pair";const left=document.createElement("div"),name=document.createElement("b"),state=document.createElement("small");name.textContent=s;state.textContent=p.state||"—";left.append(name,state);const c=document.createElement("input");c.type="checkbox";c.className="switch";c.checked=!!p.enabled;c.disabled=d.mode==="LOW";c.onchange=async()=>{c.disabled=true;try{await api("/api/pairs/"+s,{enabled:c.checked})}catch(e){c.checked=!c.checked;alert(e.message)}finally{c.disabled=d.mode==="LOW"}};box.append(left,c);el.append(box)}}
-function renderRange(d){const el=$("range");if(!el.options.length){for(const r of d.ranges){const o=document.createElement("option");o.value=r.low+"-"+r.high;o.textContent=r.low.toLocaleString()+" – "+r.high.toLocaleString()+" USDC";el.append(o)}}el.value=d.selected_range.low+"-"+d.selected_range.high;el.disabled=d.mode==="LOW"}
-async function saveRange(){const [low,high]=$("range").value.split("-").map(Number);try{await api("/api/range",{low,high});$("range-note").textContent="Applied to live backend"}catch(e){alert(e.message)}}
-async function refresh(){try{const [d,h]=await Promise.all([api("/api/state"),api("/healthz")]);$("wallet").textContent=d.wallet;$("equity").textContent=d.equity??"Unavailable";$("quota").textContent=JSON.stringify(d.quota);$("total").textContent=d.total_volume??"—";$("weekly").textContent=d.weekly_volume??"—";$("sub").textContent=d.subaccount;$("workers").textContent=(d.worker_count??Object.values(d.pairs).filter(p=>p.state!=="starting"&&p.state!=="not_configured").length)+" / 8";
-const ready=!!h.deepx_connected&&!!h.live_trading&&!!h.startup_reconciled;
-$("live").textContent=ready?"LIVE · READY":h.live_trading?"LIVE · STARTING":"DISABLED";
-setStatus(ready?"LIVE TRADING CONNECTED":h.deepx_connected?"DEEPX CONNECTED · RECONCILING":"BACKEND CONNECTED",ready?"DeepX is connected, live execution is enabled, and startup reconciliation is confirmed.":h.deepx_connected?"Backend is connected; wait for account recovery/reconciliation before treating it as ready.":"Backend reached, but DeepX connection is not confirmed.",ready?"good":"");
-renderPairs(d);renderRange(d);$("logs").replaceChildren();for(const x of d.logs){const row=document.createElement("div");row.className="log "+x.level;row.textContent=x.time+" | "+x.level+" | "+x.symbol+" | "+x.message;$("logs").append(row)}
-}catch(e){setStatus("BACKEND LOST","Live backend connection lost: "+e.message,"bad");$("live").textContent="CONNECTION LOST"}}
+let timer=null, latestState=null, selectedRange=null;
+async function api(path,body){const r=await fetch(path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error(await r.text());return r.json()}
+function number0(value){if(value===null||value===undefined||value==="None")return "—";const n=Number(value);return Number.isFinite(n)?Math.round(n).toLocaleString("en-US"):"—"}
+function shortAddress(value){if(!value||value==="Not connected")return value||"—";return value.length>27?value.slice(0,11)+"…"+value.slice(-8):value}
+function quotaText(q){if(!q||typeof q!=="object")return "— / —";const remaining=q.remaining??q.remainingQuota??0;const unclaimed=q.unclaimed??q.claimable??q.claimableQuota??0;return number0(remaining)+" / "+number0(unclaimed)}
+function setMode(label,good){$("mode").textContent=label;$("mode").style.color=good?"#86efac":"#fbbf24";$("mode").style.borderColor=good?"#34d39966":"#f59e0b55"}
+function renderPairs(d){
+ const root=$("pairs");root.replaceChildren();
+ for(const symbol of symbols){
+  const p=d.pairs[symbol]||{},card=document.createElement("div");card.className="pair";
+  const info=document.createElement("div"),name=document.createElement("div"),state=document.createElement("div");
+  name.className="coin";name.textContent=symbol;state.className="coin-state";state.textContent=p.state||"—";info.append(name,state);
+  const toggle=document.createElement("button");toggle.type="button";toggle.className="toggle";toggle.setAttribute("role","switch");toggle.setAttribute("aria-label",symbol+" new entries");toggle.setAttribute("aria-checked",String(!!p.enabled));toggle.disabled=d.mode==="LOW";
+  toggle.onclick=async()=>{const next=toggle.getAttribute("aria-checked")!=="true";toggle.disabled=true;try{await api("/api/pairs/"+symbol,{enabled:next});toggle.setAttribute("aria-checked",String(next))}catch(err){console.error(err);toggle.setAttribute("aria-checked",String(!next))}finally{toggle.disabled=d.mode==="LOW"}};
+  card.append(info,toggle);root.append(card);
+ }
+}
+function renderRange(d){
+ const menu=$("range-menu"),trigger=$("range-trigger");
+ if(!menu.dataset.built){
+  for(const r of d.ranges||[]){const option=document.createElement("button");option.type="button";option.className="range-option";option.dataset.value=r.low+"-"+r.high;option.textContent=Number(r.low).toLocaleString()+" – "+Number(r.high).toLocaleString()+" USDC";option.onclick=()=>{selectedRange={low:r.low,high:r.high};$("range-label").textContent=option.textContent;menu.hidden=true;trigger.setAttribute("aria-expanded","false");for(const x of menu.children)x.setAttribute("aria-selected",String(x===option))};menu.append(option)}
+  menu.dataset.built="1";
+ }
+ if(!selectedRange)selectedRange=d.selected_range;
+ const label=Number(selectedRange.low).toLocaleString()+" – "+Number(selectedRange.high).toLocaleString()+" USDC";
+ $("range-label").textContent=label;
+ for(const x of menu.children)x.setAttribute("aria-selected",String(x.dataset.value===selectedRange.low+"-"+selectedRange.high));
+ trigger.disabled=d.mode==="LOW";$("save").disabled=d.mode==="LOW";
+}
+function renderLogs(logs){
+ const buckets={"Open":$("open-logs"),"Close":$("close-logs"),"Modify":$("modify-logs"),"Error":$("error-logs")};
+ const data={"Open":[],"Close":[],"Modify":[],"Error":[]};
+ for(const item of logs||[]){
+  const event=item.event||(/ATOMIC MODIFY|MODIFY/i.test(item.message)?"Modify":/CLOSE/i.test(item.message)?"Close":/OPEN/i.test(item.message)?"Open":item.level==="ERROR"?"Error":"System");
+  if(data[event])data[event].push(item);
+ }
+ for(const [event,root] of Object.entries(buckets)){
+  root.replaceChildren();
+  const items=data[event].slice(0,30);
+  if(!items.length){const empty=document.createElement("div");empty.className="empty";empty.textContent=event==="Error"?"No errors reported.":"Waiting for "+event.toLowerCase()+" events…";root.append(empty);continue}
+  for(const item of items){
+   const row=document.createElement("div");let klass="system",text="";
+   if(event==="Open"){klass=(item.side||(/SHORT/i.test(item.message)?"SHORT":"LONG")).toLowerCase();text="▫️"+item.time+" ➖ | Open | ➖ | "+(item.side||"—")+" | ➖ | "+item.symbol+" | ➖ | "+(item.price||"—")+" | ➖ | "+(item.quantity||"—")}
+   else if(event==="Close"){klass="close";text="▫️"+item.time+" ➖ | Close | ➖ | "+(item.side||"—")+" | ➖ | "+item.symbol+" | ➖ | "+(item.price||"—")+" | ➖ | "+(item.quantity||"—")}
+   else if(event==="Modify"){klass="modify";text="▫️"+item.time+" ➖ | Modify | ➖ | "+(item.side||"—")+" | ➖ | "+item.symbol+" | ➖ | "+(item.price||"—")+" | ➖ | "+(item.quantity||"—")}
+   else {klass="error";text="▫️"+item.time+" ➖ | Error | ➖ "+item.symbol+" "+(item.message||"Execution error")}
+   row.className="log-row "+klass;row.textContent=text;root.append(row);
+  }
+ }
+}
+async function saveRange(){if(!selectedRange)return;const b=$("save");b.disabled=true;try{await api("/api/range",selectedRange);$("range-note").textContent="Applied";setTimeout(()=>$("range-note").textContent="",2200)}catch(e){$("range-note").textContent="Apply failed";console.error(e)}finally{b.disabled=latestState?.mode==="LOW"}}
+async function refresh(){
+ try{
+  const [d,h]=await Promise.all([api("/api/state"),api("/healthz")]);latestState=d;
+  $("wallet").textContent=shortAddress(d.wallet);$("equity").textContent=number0(d.equity);
+  $("quota").textContent=quotaText(d.quota);$("total").textContent=number0(d.total_volume);$("weekly").textContent=number0(d.weekly_volume);
+  $("sub").textContent=shortAddress(d.subaccount);$("workers").textContent=(d.worker_count??0)+" / 8";
+  const ready=!!h.deepx_connected&&!!h.live_trading&&!!h.startup_reconciled;
+  $("live").textContent=ready?"LIVE · READY":h.deepx_connected?"CONNECTED · STARTING":"DISCONNECTED";
+  $("live").style.color=ready?"#6ee7a5":"#fbbf24";setMode(ready?"LIVE TRADING CONNECTED":h.deepx_connected?"DEEPX CONNECTED":"BACKEND CONNECTED",ready);
+  $("network").textContent="DeepX · "+String(h.network||"testnet").toUpperCase();
+  renderPairs(d);renderRange(d);renderLogs(d.logs);
+ }catch(e){setMode("CONNECTION LOST",false);$("live").textContent="CONNECTION LOST";$("live").style.color="#fb7185";console.error(e)}
+}
+$("range-trigger").onclick=()=>{const menu=$("range-menu"),open=menu.hidden;menu.hidden=!open;$("range-trigger").setAttribute("aria-expanded",String(open))};
+document.addEventListener("click",e=>{if(!$("range-trigger").contains(e.target)&&!$("range-menu").contains(e.target)){$("range-menu").hidden=true;$("range-trigger").setAttribute("aria-expanded","false")}});
 $("save").onclick=saveRange;
-connect();
-</script></body></html>
+refresh();timer=setInterval(refresh,2000);
+</script>
+</body>
+</html>
