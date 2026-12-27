@@ -2,8 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#070b14">
-<title>S &amp; S Market Maker</title>
+<meta name="theme-color" content="#070b14" id="theme-color-meta">
+<link rel="icon" type="image/png" href="/12219512.png">
+<link rel="apple-touch-icon" href="/12219512.png">
+<title>SMS Market Maker</title>
 <style>
 :root{color-scheme:dark;--bg:#070b14;--panel:#0d1422;--line:rgba(148,163,184,.14);--muted:#8d9bb2;--text:#eef4ff}
 *{box-sizing:border-box}
@@ -78,13 +80,54 @@ h1 .highlight{background:linear-gradient(100deg,#fff 5%,#8be7ff 48%,#b9a6ff 90%)
 .footer{text-align:center;margin:20px 0 0;color:#52627a;font-size:9px;letter-spacing:1.6px;text-transform:uppercase}
 @media(max-width:800px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.pairs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){body{padding:18px 10px 26px}.hero{justify-content:flex-start;margin:4px 6px 20px;gap:13px}.avatar{width:57px;height:57px;flex-basis:57px;border-radius:18px}.avatar:before{border-radius:20px}h1{font-size:25px}.subtitle{font-size:9px;letter-spacing:2px}.info-inner{padding:13px}.metrics{gap:8px}.metric{min-height:88px;padding:12px}.metric .value{margin-top:10px}.control-inner{padding:14px}.pairs{gap:8px}.pair{padding:11px}.range-row{align-items:stretch;flex-wrap:wrap;gap:9px}.range-label{width:100%}.range-select{flex:1;min-width:0}.apply-btn{white-space:nowrap}.log-list{height:260px}.status-dots{top:4px;gap:5px;padding:8px 9px}.status-dots i{width:7px;height:7px}}
+
+/* SMS visual refresh: logo, theme switch, bold typography and deeper surfaces */
+*{font-weight:700!important}
+.hero{justify-content:flex-start;text-align:left}
+.avatar{overflow:hidden;background:#fff;border:1px solid rgba(255,255,255,.3);box-shadow:0 18px 42px #000b,0 0 0 5px rgba(94,234,212,.10),inset 0 0 0 1px #ffffff55}
+.avatar:before{inset:-3px}
+.avatar img{display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit;padding:5px}
+.theme-toggle{position:absolute;right:70px;top:5px;width:54px;height:38px;display:flex;align-items:center;justify-content:space-around;gap:3px;border:1px solid #52647d;border-radius:99px;background:linear-gradient(135deg,#17263c,#0b1424);box-shadow:0 9px 24px #0008,inset 0 1px #ffffff20;cursor:pointer;font-size:17px;padding:4px}
+.theme-toggle .sun,.theme-toggle .moon{display:grid;place-items:center;width:22px;height:26px;border-radius:50%;transition:all .2s}
+.theme-toggle .sun{opacity:.35}.theme-toggle .moon{opacity:1;background:#334155}
+body[data-theme="light"]{color-scheme:light;--bg:#edf3fb;--panel:#fff;--line:rgba(71,85,105,.20);--muted:#52647b;--text:#172338;background:radial-gradient(ellipse at 50% -18%,#c9e5ff 0,transparent 46%),radial-gradient(circle at 0 55%,rgba(20,184,166,.10),transparent 28%),var(--bg);color:var(--text)}
+body[data-theme="light"] .subtitle{color:#52647b}
+body[data-theme="light"] .status-dots{background:#fff;border-color:#cbd5e1;box-shadow:0 8px 24px #33415522}
+body[data-theme="light"] .info-wrap{background:linear-gradient(135deg,#0e7490aa,#6366f1aa);box-shadow:0 22px 55px #33415535,0 0 30px #3b82f622}
+body[data-theme="light"] .info-inner{background:linear-gradient(145deg,#fff,#f4f8ff)}
+body[data-theme="light"] .section-head h2,body[data-theme="light"] .control-top h2,body[data-theme="light"] .logs-title,body[data-theme="light"] .log-card h3{color:#1e293b}
+body[data-theme="light"] .section-head small,body[data-theme="light"] .metric .label,body[data-theme="light"] .range-label{color:#52647b}
+body[data-theme="light"] .metric{background:linear-gradient(145deg,#fff,#f0f5fb);border-color:#d6e0ed;box-shadow:0 14px 28px #33415524,0 4px 9px #33415512,inset 0 1px #fff}
+body[data-theme="light"] .control-frame{background:linear-gradient(145deg,#dbeafe,#c7d2fe);box-shadow:0 24px 60px #33415538,0 0 32px #0ea5e922}
+body[data-theme="light"] .control-inner{background:linear-gradient(145deg,#fff,#f1f6fd)}
+body[data-theme="light"] .pair{background:linear-gradient(135deg,#fff,#edf4fc);border-color:#d4dfed;box-shadow:0 12px 25px #33415525,inset 0 1px #fff}
+body[data-theme="light"] .coin{color:#172338}
+body[data-theme="light"] .coin-state{color:#52647b}
+body[data-theme="light"] .toggle{background:#cbd5e1;border-color:#94a3b8}
+body[data-theme="light"] .toggle:after{background:linear-gradient(145deg,#fff,#e2e8f0)}
+body[data-theme="light"] .range-trigger{background:linear-gradient(135deg,#fff,#edf4fc);border-color:#cbd5e1;color:#1e293b;box-shadow:0 8px 22px #33415522}
+body[data-theme="light"] .range-menu{background:rgba(255,255,255,.94);border-color:#cbd5e1;box-shadow:0 22px 55px #33415535}
+body[data-theme="light"] .range-option{color:#334155}
+body[data-theme="light"] .range-option:hover,body[data-theme="light"] .range-option[aria-selected="true"]{background:#dbeafe;color:#1e40af}
+body[data-theme="light"] .log-card{background:linear-gradient(145deg,#fff,#f1f6fc);border-color:#cbd5e1;box-shadow:0 18px 40px #33415530,inset 0 1px #fff}
+body[data-theme="light"] .log-row{background:#e9f0f8}
+body[data-theme="light"] .empty{color:#64748b}
+body[data-theme="light"] .footer{color:#64748b}
+body[data-theme="light"] .theme-toggle{background:linear-gradient(135deg,#fff,#e6eef9);border-color:#cbd5e1;box-shadow:0 9px 24px #33415525}
+body[data-theme="light"] .theme-toggle .sun{opacity:1;background:#fef3c7}
+body[data-theme="light"] .theme-toggle .moon{opacity:.35;background:transparent}
+body[data-theme="dark"] .theme-toggle .sun{opacity:.35;background:transparent}
+body[data-theme="dark"] .theme-toggle .moon{opacity:1;background:#334155}
+@media(max-width:560px){.theme-toggle{right:55px;top:4px;width:48px;height:34px}.status-dots{right:0}}
+
 </style>
 </head>
 <body>
 <div class="shell">
 <header class="hero">
-  <div class="avatar" aria-hidden="true"><span>S&amp;S</span></div>
-  <div class="brand"><h1><span class="highlight">S &amp; S Market Maker</span></h1><p class="subtitle">Automated Trading Engine</p></div>
+  <div class="avatar" aria-hidden="true"><img src="/12219512.png" alt="SMS logo"></div>
+  <div class="brand"><h1><span class="highlight">SMS Market Maker</span></h1><p class="subtitle">Automated Trading Engine</p></div>
+  <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch to day mode" title="Switch theme"><span class="sun" aria-hidden="true">☀️</span><span class="moon" aria-hidden="true">🌙</span></button>
   <span id="connection-dots" class="status-dots connecting" role="img" aria-label="Connecting to DeepX"><i></i><i></i><i></i><i></i></span>
 </header>
 
@@ -97,7 +140,6 @@ h1 .highlight{background:linear-gradient(100deg,#fff 5%,#8be7ff 48%,#b9a6ff 90%)
    <div class="metric quota"><div class="label">Quota · Remaining / Unclaimed</div><div class="value" id="quota">— / —</div></div>
    <div class="metric total"><div class="label">Total Volume · USDC</div><div class="value" id="total">—</div></div>
    <div class="metric weekly"><div class="label">Weekly Volume · USDC</div><div class="value" id="weekly">—</div></div>
-   <div class="metric sub"><div class="label">Subaccount</div><div class="value" id="sub">—</div></div>
    <div class="metric workers"><div class="label">Active Workers</div><div class="value" id="workers">0 / 8</div></div>
   </div>
  </div>
@@ -123,7 +165,7 @@ h1 .highlight{background:linear-gradient(100deg,#fff 5%,#8be7ff 48%,#b9a6ff 90%)
  <h2 class="logs-title">Execution Logs</h2>
  <div class="log-card"><h3>▣ All Execution Events</h3><div class="log-list" id="execution-logs"><div class="empty">Waiting for execution events…</div></div></div>
 </section>
-<div class="footer">S &amp; S · Automated Execution</div>
+<div class="footer">SMS · Automated Execution</div>
 </div>
 
 <script>
@@ -185,7 +227,7 @@ async function refresh(){
   const [d,h]=await Promise.all([api("/api/state"),api("/healthz")]);latestState=d;
   $("wallet").textContent=shortAddress(d.wallet);$("equity").textContent=number2(d.equity);
   $("quota").textContent=quotaText(d.quota);$("total").textContent=number0(d.total_volume);$("weekly").textContent=number0(d.weekly_volume);
-  $("sub").textContent=shortAddress(d.subaccount);$("workers").textContent=(d.worker_count??0)+" / 8";
+  $("workers").textContent=(d.worker_count??0)+" / 8";
   const ready=!!h.deepx_connected&&!!h.live_trading&&!!h.startup_reconciled;
   setConnection(!!h.deepx_connected,false);
   $("network").textContent="DeepX · "+String(h.network||"testnet").toUpperCase();
@@ -195,6 +237,21 @@ async function refresh(){
 $("range-trigger").onclick=()=>{const menu=$("range-menu"),open=menu.hidden;menu.hidden=!open;$("range-trigger").setAttribute("aria-expanded",String(open))};
 document.addEventListener("click",e=>{if(!$("range-trigger").contains(e.target)&&!$("range-menu").contains(e.target)){$("range-menu").hidden=true;$("range-trigger").setAttribute("aria-expanded","false")}});
 $("save").onclick=saveRange;
+
+function applyTheme(theme){
+ const next=theme==="light"?"light":"dark";
+ document.body.dataset.theme=next;
+ try{localStorage.setItem("sms-market-theme",next)}catch(_){}
+ const button=$("theme-toggle");
+ if(button){button.setAttribute("aria-label",next==="dark"?"Switch to day mode":"Switch to night mode");button.title=next==="dark"?"Switch to day mode":"Switch to night mode"}
+ const meta=$("theme-color-meta");if(meta)meta.content=next==="dark"?"#070b14":"#edf3fb";
+}
+(function initTheme(){
+ let saved="dark";try{saved=localStorage.getItem("sms-market-theme")||"dark"}catch(_){}
+ applyTheme(saved);
+ $("theme-toggle").addEventListener("click",()=>applyTheme(document.body.dataset.theme==="dark"?"light":"dark"));
+})();
+
 refresh();timer=setInterval(refresh,2000);
 </script>
 </body>
