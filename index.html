@@ -81,6 +81,25 @@ h1 .highlight{background:linear-gradient(100deg,#fff 5%,#8be7ff 48%,#b9a6ff 90%)
 @media(max-width:800px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.pairs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){body{padding:18px 10px 26px}.hero{justify-content:flex-start;margin:4px 6px 20px;gap:13px}.avatar{width:57px;height:57px;flex-basis:57px;border-radius:18px}.avatar:before{border-radius:20px}h1{font-size:25px}.subtitle{font-size:9px;letter-spacing:2px}.info-inner{padding:13px}.metrics{gap:8px}.metric{min-height:88px;padding:12px}.metric .value{margin-top:10px}.control-inner{padding:14px}.pairs{gap:8px}.pair{padding:11px}.range-row{align-items:stretch;flex-wrap:wrap;gap:9px}.range-label{width:100%}.range-select{flex:1;min-width:0}.apply-btn{white-space:nowrap}.log-list{height:260px}.status-dots{top:4px;gap:5px;padding:8px 9px}.status-dots i{width:7px;height:7px}}
 
+
+/* Living idle indicator for the live activity feed */
+.activity-loader{display:inline-flex;align-items:center;gap:9px;min-height:29px;padding:5px 10px 5px 7px;border:1px solid #38bdf855;border-radius:999px;background:linear-gradient(105deg,#0c2234dd,#211b3bdd,#102c2bdd);box-shadow:0 0 18px #38bdf822,inset 0 1px #ffffff16;color:#b9eaff;font-size:9px;letter-spacing:1.25px;white-space:nowrap;overflow:hidden;position:relative}
+.activity-loader:after{content:"";position:absolute;inset:0;transform:translateX(-110%);background:linear-gradient(100deg,transparent,#ffffff18,transparent);animation:loaderSweep 2.1s ease-in-out infinite}
+.loader-orbit{position:relative;display:inline-grid;place-items:center;width:20px;height:20px;flex:0 0 20px;border-radius:50%;background:conic-gradient(from 0deg,#22d3ee,#818cf8,#e879f9,#34d399,#22d3ee);animation:loaderSpin 1.35s linear infinite;box-shadow:0 0 12px #38bdf766}
+.loader-orbit:before{content:"";position:absolute;inset:3px;border-radius:50%;background:#102035}
+.loader-orbit:after{content:"";position:absolute;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 7px #fff}
+.loader-copy{position:relative;z-index:1;background:linear-gradient(90deg,#67e8f9,#c4b5fd,#6ee7b7);color:transparent;background-clip:text}
+.loader-pulse{display:inline-flex;gap:3px;align-items:center;position:relative;z-index:1}
+.loader-pulse i{width:3px;height:3px;border-radius:50%;background:#67e8f9;box-shadow:0 0 6px currentColor;animation:loaderBeat 1s ease-in-out infinite}
+.loader-pulse i:nth-child(2){animation-delay:.16s;background:#c4b5fd}.loader-pulse i:nth-child(3){animation-delay:.32s;background:#6ee7b7}
+@keyframes loaderSpin{to{transform:rotate(360deg)}}
+@keyframes loaderSweep{55%,100%{transform:translateX(110%)}}
+@keyframes loaderBeat{0%,80%,100%{opacity:.3;transform:scale(.7)}40%{opacity:1;transform:scale(1.35)}}
+body[data-theme="light"] .activity-loader{background:linear-gradient(105deg,#e0f2fe,#f3e8ff,#dcfce7);border-color:#60a5fa;color:#1e3a8a;box-shadow:0 0 16px #60a5fa33,inset 0 1px #fff}
+body[data-theme="light"] .loader-orbit:before{background:#eff6ff}
+body[data-theme="light"] .loader-copy{background-image:linear-gradient(90deg,#0369a1,#6d28d9,#047857)}
+@media(prefers-reduced-motion:reduce){.activity-loader:after,.loader-orbit,.loader-pulse i{animation:none}}
+
 /* SMS visual refresh: logo, theme switch, bold typography and deeper surfaces */
 *{font-weight:700!important}
 .hero{justify-content:flex-start;text-align:left}
@@ -205,7 +224,7 @@ body[data-theme="light"] .live-indicator{color:#166534!important}
    <div class="metric equity"><div class="label">Account Equity · USDC</div><div class="value" id="equity">—</div></div>
    <div class="metric quota"><div class="label">Quota · Remaining / Unclaimed</div><div class="value" id="quota">— / —</div></div>
    <div class="metric total"><div class="label">Total Volume · USDC</div><div class="value" id="total">—</div></div>
-   <div class="metric live-activity"><div class="label">Live Activity</div><div class="value live-activity-list" id="live-activity"><span class="activity-empty">Waiting for coin activity…</span></div></div>
+   <div class="metric live-activity"><div class="label">Live Activity</div><div class="value live-activity-list" id="live-activity"><span class="activity-loader" role="status" aria-label="Waiting for live activity"><span class="loader-orbit"></span><span class="loader-copy">SCANNING LIVE FEED</span><span class="loader-pulse" aria-hidden="true"><i></i><i></i><i></i></span></span></div></div>
    <div class="metric workers"><div class="label">Active Workers</div><div class="value" id="workers">0 / 8</div></div>
   </div>
  </div>
@@ -273,13 +292,22 @@ function renderRange(d){
  trigger.disabled=d.mode==="LOW";$("save").disabled=d.mode==="LOW";
 }
 let knownActivityKeys=null,activityClearTimer=null,activitySequence=0;
+function renderActivityLoader(){
+ const root=$("live-activity");if(!root)return;
+ const loader=document.createElement("span");loader.className="activity-loader";loader.setAttribute("role","status");loader.setAttribute("aria-label","Waiting for live activity");
+ const orbit=document.createElement("span");orbit.className="loader-orbit";
+ const copy=document.createElement("span");copy.className="loader-copy";copy.textContent="SCANNING LIVE FEED";
+ const pulse=document.createElement("span");pulse.className="loader-pulse";pulse.setAttribute("aria-hidden","true");
+ for(let i=0;i<3;i++)pulse.append(document.createElement("i"));
+ loader.append(orbit,copy,pulse);root.replaceChildren(loader);
+}
 function activityKey(item){
  return [item.time||"",item.event||"",item.symbol||"",item.level||"",item.message||"",item.price||"",item.quantity||"",item.side||""].join("|");
 }
 function renderLiveActivity(logs){
  const root=$("live-activity"),items=logs||[];
  const currentKeys=new Set(items.map(activityKey));
- if(knownActivityKeys===null){knownActivityKeys=currentKeys;root.replaceChildren();return}
+ if(knownActivityKeys===null){knownActivityKeys=currentKeys;renderActivityLoader();return}
  const fresh=items.filter(item=>!knownActivityKeys.has(activityKey(item)));
  knownActivityKeys=currentKeys;
  if(!fresh.length)return;
@@ -289,7 +317,7 @@ function renderLiveActivity(logs){
  else if(event==="Close")kind="close";
  else if(event==="Modify")kind="modify";
  else if(event==="Error"||item.level==="ERROR")kind="error";
- if(!symbol||symbol==="SYSTEM"||!kind)return;
+ if(!symbol||symbol==="SYSTEM"||!kind){renderActivityLoader();return;}
  const chip=document.createElement("span");chip.className="activity-chip "+kind;
  const name=document.createElement("b");name.textContent=symbol;
  const action=document.createElement("span");action.textContent=kind.toUpperCase();
@@ -297,7 +325,7 @@ function renderLiveActivity(logs){
  root.replaceChildren(chip);
  const sequence=++activitySequence;
  if(activityClearTimer)clearTimeout(activityClearTimer);
- activityClearTimer=setTimeout(()=>{if(sequence===activitySequence)root.replaceChildren()},2200);
+ activityClearTimer=setTimeout(()=>{if(sequence===activitySequence)renderActivityLoader()},2200);
 }
 function renderLogs(logs){
  const root=$("execution-logs");root.replaceChildren();
