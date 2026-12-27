@@ -264,8 +264,8 @@ body[data-theme="light"] .live-indicator{color:#166534!important}
 .avatar{width:68px!important;height:68px!important;flex:0 0 68px!important;overflow:hidden!important;clip-path:circle(50% at 50% 50%)!important}
 .avatar:before{inset:-3px!important}
 .avatar img{width:100%!important;height:100%!important;object-fit:cover!important;padding:0!important}
-.header-route .route-dot{opacity:.32!important;filter:none!important}
-.header-route .route-ring-dot{opacity:.32!important;filter:none!important}
+.header-route .route-dot{filter:none!important}
+.header-route .route-ring-dot{filter:none!important}
 @keyframes routeDotPulse{0%,100%{opacity:.3}4%,11%{opacity:1}16%{opacity:.3}}
 @keyframes routeRingPulse{0%,100%{opacity:.3}4%,13%{opacity:1}18%{opacity:.3}}
 @media(max-width:560px){.avatar{width:57px!important;height:57px!important;flex-basis:57px!important}}
@@ -471,8 +471,7 @@ function installHeaderRoute(){
  addDots(topPath,lengths[0],offset,false);offset+=lengths[0]/total*cycle;
  addDots(photoPath,lengths[1],offset,true);offset+=lengths[1]/total*cycle;
  addDots(bottomPath,lengths[2],offset,false);
- // Avatar halo flashes together at the cycle boundary.
- addDots(avatarPath,lengths[3],0,true);
+ // Keep the avatar's existing outline; only the picture receives a circular dot halo.
 }
 installHeaderRoute();window.addEventListener("resize",installHeaderRoute);
 refresh();timer=setInterval(refresh,2000);
