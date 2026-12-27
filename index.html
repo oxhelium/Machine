@@ -37,7 +37,7 @@ h1 .highlight{background:linear-gradient(100deg,#fff 5%,#8be7ff 48%,#b9a6ff 90%)
 .metric .value{position:relative;z-index:1;margin-top:12px;color:var(--tone);font-size:clamp(17px,2.2vw,23px);font-weight:850;line-height:1.15;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .metric.wallet .value,.metric.sub .value{font-size:12px;line-height:1.5;word-break:break-all}
 .metric.quota .value{font-size:clamp(17px,2vw,21px)}
-.wallet{--tone:#67e8f9;--glow:#06b6d4}.equity{--tone:#6ee7a5;--glow:#10b981}.quota{--tone:#c4b5fd;--glow:#8b5cf6}.total{--tone:#fbbf24;--glow:#f59e0b}.weekly{--tone:#f0abfc;--glow:#d946ef}.sub{--tone:#93c5fd;--glow:#3b82f6}.workers{--tone:#5eead4;--glow:#14b8a6}
+.wallet{--tone:#67e8f9;--glow:#06b6d4}.equity{--tone:#6ee7a5;--glow:#10b981}.quota{--tone:#c4b5fd;--glow:#8b5cf6}.total{--tone:#fbbf24;--glow:#f59e0b}.weekly{--tone:#f0abfc;--glow:#d946ef}.live-activity{--tone:#67e8f9;--glow:#06b6d4}.live-activity .value{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;font-size:12px}.activity-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 7px;border:1px solid currentColor;border-radius:8px;background:#ffffff08;font-size:10px;line-height:1.2;white-space:nowrap}.activity-chip.open{color:#22c55e}.activity-chip.close{color:#3b82f6}.activity-chip.modify{color:#eab308}.activity-chip.error{color:#ef4444}.activity-chip .activity-time{opacity:.78;font-size:9px}.activity-empty{color:var(--muted);font-size:10px;white-space:normal}.sub{--tone:#93c5fd;--glow:#3b82f6}.workers{--tone:#5eead4;--glow:#14b8a6}
 @property --border-angle{syntax:"<angle>";inherits:false;initial-value:0deg}
 .control-frame{position:relative;z-index:10;margin-top:19px;padding:2px;border-radius:22px;isolation:isolate;overflow:visible;background:linear-gradient(145deg,#142239,#0a1424);box-shadow:0 22px 65px #0009,0 0 38px #0ea5e922}
 .control-frame:before{content:"";position:absolute;z-index:0;inset:0;padding:2px;border-radius:22px;background:conic-gradient(from var(--border-angle),transparent 0deg,transparent 245deg,#38bdf8 285deg,#a78bfa 315deg,#34d399 340deg,transparent 360deg);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:borderOrbit 3.6s linear infinite;pointer-events:none}
@@ -169,6 +169,8 @@ body[data-theme="light"] .metric.quota .value{color:#5b21b6!important}
 body[data-theme="light"] .metric.total .value{color:#92400e!important}
 body[data-theme="light"] .metric.weekly .value{color:#86198f!important}
 body[data-theme="light"] .metric.workers .value{color:#115e59!important}
+body[data-theme="light"] .activity-chip{background:#fff;border-color:currentColor}
+body[data-theme="light"] .activity-chip.open{color:#15803d!important}body[data-theme="light"] .activity-chip.close{color:#1d4ed8!important}body[data-theme="light"] .activity-chip.modify{color:#a16207!important}body[data-theme="light"] .activity-chip.error{color:#b91c1c!important}
 body[data-theme="light"] .range-trigger{color:#172338!important}
 body[data-theme="light"] .range-option{color:#172338!important}
 body[data-theme="light"] .log-row.long{color:#166534!important}
@@ -203,7 +205,7 @@ body[data-theme="light"] .live-indicator{color:#166534!important}
    <div class="metric equity"><div class="label">Account Equity · USDC</div><div class="value" id="equity">—</div></div>
    <div class="metric quota"><div class="label">Quota · Remaining / Unclaimed</div><div class="value" id="quota">— / —</div></div>
    <div class="metric total"><div class="label">Total Volume · USDC</div><div class="value" id="total">—</div></div>
-   <div class="metric weekly"><div class="label">Weekly Volume · USDC</div><div class="value" id="weekly">—</div></div>
+   <div class="metric live-activity"><div class="label">Live Activity</div><div class="value live-activity-list" id="live-activity"><span class="activity-empty">Waiting for coin activity…</span></div></div>
    <div class="metric workers"><div class="label">Active Workers</div><div class="value" id="workers">0 / 8</div></div>
   </div>
  </div>
@@ -270,6 +272,29 @@ function renderRange(d){
  for(const x of menu.children)x.setAttribute("aria-selected",String(x.dataset.value===selectedRange.low+"-"+selectedRange.high));
  trigger.disabled=d.mode==="LOW";$("save").disabled=d.mode==="LOW";
 }
+function renderLiveActivity(logs){
+ const root=$("live-activity");root.replaceChildren();
+ const latest=new Map();
+ for(const item of (logs||[])){
+  const symbol=String(item.symbol||"").toUpperCase();
+  const event=item.event||"";
+  let kind="";
+  if(event==="Open")kind="open";
+  else if(event==="Close")kind="close";
+  else if(event==="Modify")kind="modify";
+  else if(event==="Error"||item.level==="ERROR")kind="error";
+  if(symbol&&symbol!=="SYSTEM"&&kind&&!latest.has(symbol))latest.set(symbol,{kind,time:item.time||""});
+ }
+ if(!latest.size){const empty=document.createElement("span");empty.className="activity-empty";empty.textContent="Waiting for coin activity…";root.append(empty);return}
+ for(const [symbol,item] of latest){
+  const chip=document.createElement("span");chip.className="activity-chip "+item.kind;
+  const name=document.createElement("b");name.textContent=symbol;
+  const event=document.createElement("span");event.textContent=item.kind.toUpperCase();
+  chip.append(name,event);
+  if(item.time){const time=document.createElement("small");time.className="activity-time";time.textContent=item.time;chip.append(time)}
+  root.append(chip);
+ }
+}
 function renderLogs(logs){
  const root=$("execution-logs");root.replaceChildren();
  const items=(logs||[]).slice(0,100);
@@ -290,7 +315,7 @@ async function refresh(){
  try{
   const [d,h]=await Promise.all([api("/api/state"),api("/healthz")]);latestState=d;
   $("wallet").textContent=shortAddress(d.wallet);$("equity").textContent=number2(d.equity);
-  $("quota").textContent=quotaText(d.quota);$("total").textContent=number0(d.total_volume);const weeklyEl=$("weekly");weeklyEl.textContent=d.weekly_volume!==null&&d.weekly_volume!==undefined?number0(d.weekly_volume):(d.weekly_volume_status==="error"?"Unavailable":"Calculating…");weeklyEl.title=d.weekly_volume_error||("Weekly volume source: "+(d.weekly_volume_source||"loading"));
+  $("quota").textContent=quotaText(d.quota);$("total").textContent=number0(d.total_volume);renderLiveActivity(d.logs);
   $("workers").textContent=(d.worker_count??0)+" / 8";
   const ready=!!h.deepx_connected&&!!h.live_trading&&!!h.startup_reconciled;
   setConnection(!!h.deepx_connected,false);
