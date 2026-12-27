@@ -48,6 +48,7 @@ class MachineEngine:
         self.startup_reconciled = False
         self.market_cache: dict[str, Any] = {}
         self.last_position_side: dict[str, bool] = {}
+        self.last_position_size: dict[str, int] = {}
         self.next_side_by_symbol = {s: s in {"BTC", "SOL", "HYPE", "ZEC"} for s in SYMBOLS}
         self._flat_check_lock = asyncio.Lock()
         self._last_flat_check = 0.0
@@ -593,7 +594,7 @@ class MachineEngine:
                 self.add_log("ERROR", symbol, f"Order outcome UNKNOWN; duplicate submission blocked pending reconciliation. tx={tx_hash}; {type(exc).__name__}: {exc}")
                 return
             raise
-        self._add_trade_log("Close" if closing else "Open", symbol, side_long, market, price, size)
+        # Open/Close activity is logged from confirmed position snapshots, not order submission.
 
     async def _modify_order(self, symbol: str, market, order, side_long: bool,
                             remaining_size: int, price: int, closing: bool) -> None:
@@ -672,7 +673,10 @@ class MachineEngine:
         if position is not None:
             pos_size = abs(int(position.base_asset_amount))
             pos_long = bool(position.is_long)
+            if symbol not in self.last_position_side:
+                self._add_trade_log("Open", symbol, pos_long, market, mark_raw, pos_size)
             self.last_position_side[symbol] = pos_long
+            self.last_position_size[symbol] = pos_size
             # An entry remainder must be canceled as soon as any fill creates a position.
             entry_orders = [o for o in orders if bool(o.is_long) == pos_long]
             for order in entry_orders:
@@ -703,9 +707,11 @@ class MachineEngine:
         # A reduce-only close order may remain for one indexer refresh after the
         # position reaches zero. Remove it before any next entry.
         if symbol in self.last_position_side:
+            was_long = self.last_position_side.pop(symbol)
+            closed_size = self.last_position_size.pop(symbol, 0)
+            self._add_trade_log("Close", symbol, was_long, market, mark_raw, closed_size)
             for order in orders:
                 await self._cancel_order(market_id, int(order.order_id))
-            self.last_position_side.pop(symbol, None)
             await self._check_all_flat()
             self.status[symbol]["state"] = "close confirmed; clearing residual orders"
             return
