@@ -172,12 +172,20 @@ class MachineEngine:
         for address in subaccounts:
             for endpoint in ("subaccount_perp_trades", "subaccount_spot_trades"):
                 cursor = None
-                for page_number in range(20):
+                seen_cursors: set[str] = set()
+                # DeepX allows up to 500 rows per page. Busy accounts can
+                # legitimately exceed 20 pages in a single BDT week.
+                for page_number in range(500):
                     kwargs = {
                         "address": address, "limit": 500,
                         "start_time": start_ms, "end_time": end_ms,
                     }
                     if cursor:
+                        if cursor in seen_cursors:
+                            raise ValueError(
+                                f"{endpoint} repeated pagination cursor after page {page_number}"
+                            )
+                        seen_cursors.add(cursor)
                         kwargs["cursor"] = cursor
                     method = getattr(self.api.v1.account, endpoint)
                     response = await asyncio.to_thread(method, **kwargs)
@@ -241,14 +249,26 @@ class MachineEngine:
                         total += trade_value
                         row_count += 1
 
-                    more = bool(has_next) if has_next is not None else bool(next_cursor)
+                    if isinstance(has_next, str):
+                        normalized = has_next.strip().lower()
+                        if normalized in ("true", "1", "yes"):
+                            more = True
+                        elif normalized in ("false", "0", "no", ""):
+                            more = False
+                        else:
+                            raise ValueError(f"{endpoint} returned invalid hasNext value: {has_next!r}")
+                    else:
+                        more = bool(has_next) if has_next is not None else bool(next_cursor)
                     if not more:
                         break
                     if not next_cursor:
-                        raise ValueError(f"{endpoint} hasNext=true but nextCursor is missing")
-                    cursor = str(next_cursor)
+                        raise ValueError(f"{endpoint} hasNext=true but nextCursor is missing at page {page_number + 1}")
+                    next_cursor = str(next_cursor)
+                    if next_cursor == cursor or next_cursor in seen_cursors:
+                        raise ValueError(f"{endpoint} repeated pagination cursor at page {page_number + 1}")
+                    cursor = next_cursor
                 else:
-                    raise ValueError(f"{endpoint} pagination exceeded 20 pages")
+                    raise ValueError(f"{endpoint} pagination exceeded 500 pages (250,000 rows); weekly window is too large")
 
         self.add_log("INFO", "ACCOUNT",
                      f"Weekly volume read {row_count} fills across {len(subaccounts)} subaccounts")
