@@ -36,10 +36,11 @@ h1 .highlight{background:linear-gradient(100deg,#fff 5%,#8be7ff 48%,#b9a6ff 90%)
 .metric.wallet .value,.metric.sub .value{font-size:12px;line-height:1.5;word-break:break-all}
 .metric.quota .value{font-size:clamp(17px,2vw,21px)}
 .wallet{--tone:#67e8f9;--glow:#06b6d4}.equity{--tone:#6ee7a5;--glow:#10b981}.quota{--tone:#c4b5fd;--glow:#8b5cf6}.total{--tone:#fbbf24;--glow:#f59e0b}.weekly{--tone:#f0abfc;--glow:#d946ef}.sub{--tone:#93c5fd;--glow:#3b82f6}.workers{--tone:#5eead4;--glow:#14b8a6}
-.control-frame{position:relative;z-index:10;margin-top:19px;padding:1px;border-radius:22px;isolation:isolate;overflow:visible;box-shadow:0 22px 65px #0009,0 0 38px #0ea5e922}
-.control-frame:before{content:"";position:absolute;z-index:0;inset:0;border-radius:22px;background:conic-gradient(from 0deg,#38bdf8,#a78bfa,#34d399,#38bdf8);animation:orbit 5s linear infinite}
-@keyframes orbit{to{transform:rotate(360deg)}}
-.control-inner{position:relative;z-index:1;margin:1px;padding:19px;border-radius:21px;background:linear-gradient(145deg,rgba(15,25,42,.99),rgba(7,13,24,.99))}
+@property --border-angle{syntax:"<angle>";inherits:false;initial-value:0deg}
+.control-frame{position:relative;z-index:10;margin-top:19px;padding:2px;border-radius:22px;isolation:isolate;overflow:visible;background:linear-gradient(145deg,#142239,#0a1424);box-shadow:0 22px 65px #0009,0 0 38px #0ea5e922}
+.control-frame:before{content:"";position:absolute;z-index:0;inset:0;padding:2px;border-radius:22px;background:conic-gradient(from var(--border-angle),transparent 0deg,transparent 245deg,#38bdf8 285deg,#a78bfa 315deg,#34d399 340deg,transparent 360deg);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:borderOrbit 3.6s linear infinite;pointer-events:none}
+@keyframes borderOrbit{to{--border-angle:360deg}}
+.control-inner{position:relative;z-index:1;margin:0;padding:19px;border-radius:20px;background:linear-gradient(145deg,rgba(15,25,42,.99),rgba(7,13,24,.99))}
 .control-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:15px}
 .control-top h2{margin:0;font-size:14px;letter-spacing:1.4px;text-transform:uppercase}
 .live-indicator{display:inline-flex;align-items:center;gap:7px;color:#86efac;font-size:10px;font-weight:800;letter-spacing:1px}
@@ -72,7 +73,7 @@ h1 .highlight{background:linear-gradient(100deg,#fff 5%,#8be7ff 48%,#b9a6ff 90%)
 .log-card h3{display:flex;align-items:center;gap:8px;margin:0 0 11px;font-size:11px;letter-spacing:1.1px;text-transform:uppercase;color:#dbeafe}
 .log-list{height:300px;overflow:auto;padding:2px 5px 2px 0;font:11px/1.75 ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
 .log-row{padding:7px 9px;margin:0 0 5px;border-radius:7px;background:#ffffff05;overflow-wrap:anywhere;border-left:2px solid currentColor}
-.log-row.long{color:#4ade80}.log-row.short{color:#fb7185}.log-row.close{color:#a3e635}.log-row.modify{color:#60a5fa}.log-row.error{color:#b68a5c}.log-row.system{color:#a5b4c9}
+.log-row.long{color:#4ade80}.log-row.short{color:#fb7185}.log-row.close{color:#a3e635}.log-row.modify{color:#60a5fa}.log-row.error,.log-row.warning{color:#b68a5c}.log-row.system{color:#a5b4c9}
 .empty{padding:9px;color:#687991;font-size:10px}
 .footer{text-align:center;margin:20px 0 0;color:#52627a;font-size:9px;letter-spacing:1.6px;text-transform:uppercase}
 @media(max-width:800px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.pairs{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -168,13 +169,13 @@ function renderLogs(logs){
  const items=(logs||[]).slice(0,100);
  if(!items.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="Waiting for execution events…";root.append(empty);return}
  for(const item of items){
-  const event=item.event||(/ATOMIC MODIFY|MODIFY/i.test(item.message)?"Modify":/CLOSE/i.test(item.message)?"Close":/OPEN/i.test(item.message)?"Open":item.level==="ERROR"?"Error":"System");
+  const event=item.event||(/ATOMIC MODIFY|MODIFY/i.test(item.message)?"Modify":/CLOSE/i.test(item.message)?"Close":/OPEN/i.test(item.message)?"Open":item.level==="ERROR"?"Error":item.level==="WARNING"?"Warning":"System");
   const row=document.createElement("div");let klass="system",line="";
   if(event==="Open"){klass=(item.side||(/SHORT/i.test(item.message)?"SHORT":"LONG")).toLowerCase();line="▫️"+(item.time||"—")+" ➖ | Open | ➖ | "+(item.side||"—")+" | ➖ | "+(item.symbol||"—")+" | ➖ | "+(item.price||"—")+" | ➖ | "+(item.quantity||"—")+" |"}
   else if(event==="Close"){klass="close";line="▫️"+(item.time||"—")+" ➖ | Close | ➖ | "+(item.side||"—")+" | ➖ | "+(item.symbol||"—")+" | ➖ | "+(item.price||"—")+" | ➖ | "+(item.quantity||"—")+" |"}
   else if(event==="Modify"){klass="modify";line="▫️"+(item.time||"—")+" ➖ | Modify | ➖ | "+(item.side||"—")+" | ➖ | "+(item.symbol||"—")+" | ➖ | "+(item.price||"—")+" | ➖ | "+(item.quantity||"—")+" |"}
-  else if(event==="Error"){klass="error";line="▫️"+(item.time||"—")+" ➖ | Error | ➖ | "+(item.message||"Execution error")}
-  else{line="▫️"+(item.time||"—")+" ➖ | "+(item.level||"INFO")+" | "+(item.symbol||"SYSTEM")+" | "+(item.message||"—")}
+  else if(event==="Error"||event==="Warning"){klass=event.toLowerCase();line="▫️"+(item.time||"—")+" ➖ | "+event+" | ➖ | "+(item.symbol||"SYSTEM")+" | "+(item.message||event)}
+  else{line="▫️"+(item.time||"INFO")+" ➖ | "+(item.level||"INFO")+" | "+(item.symbol||"SYSTEM")+" | "+(item.message||"—")}
   row.className="log-row "+klass;row.textContent=line;root.append(row);
  }
 }
