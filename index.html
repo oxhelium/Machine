@@ -136,6 +136,7 @@ const $=id=>document.getElementById(id);
 let timer=null, latestState=null, selectedRange=null;
 async function api(path,body){const r=await fetch(path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error(await r.text());return r.json()}
 function number0(value){if(value===null||value===undefined||value==="None")return "—";const n=Number(value);return Number.isFinite(n)?Math.round(n).toLocaleString("en-US"):"—"}
+function number2(value){if(value===null||value===undefined||value==="None")return "—";const n=Number(value);return Number.isFinite(n)?n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):"—"}
 function shortAddress(value){if(!value||value==="Not connected")return value||"—";return value.length>27?value.slice(0,11)+"…"+value.slice(-8):value}
 function quotaText(q){if(!q||typeof q!=="object")return "— / —";const remaining=q.remaining??q.remainingQuota??0;const unclaimed=q.unclaimed??q.claimable??q.claimableQuota??0;return number0(remaining)+" / "+number0(unclaimed)}
 function setMode(label,good){$("mode").textContent=label;$("mode").style.color=good?"#86efac":"#fbbf24";$("mode").style.borderColor=good?"#34d39966":"#f59e0b55"}
@@ -187,7 +188,7 @@ async function saveRange(){if(!selectedRange)return;const b=$("save");b.disabled
 async function refresh(){
  try{
   const [d,h]=await Promise.all([api("/api/state"),api("/healthz")]);latestState=d;
-  $("wallet").textContent=shortAddress(d.wallet);$("equity").textContent=number0(d.equity);
+  $("wallet").textContent=shortAddress(d.wallet);$("equity").textContent=number2(d.equity);
   $("quota").textContent=quotaText(d.quota);$("total").textContent=number0(d.total_volume);$("weekly").textContent=number0(d.weekly_volume);
   $("sub").textContent=shortAddress(d.subaccount);$("workers").textContent=(d.worker_count??0)+" / 8";
   const ready=!!h.deepx_connected&&!!h.live_trading&&!!h.startup_reconciled;
