@@ -39,6 +39,14 @@ async def dashboard():
     from pathlib import Path
     return FileResponse(Path(__file__).with_name("index.html"), media_type="text/html")
 
+@app.get("/sani.png", include_in_schema=False)
+async def account_watermark_image():
+    from pathlib import Path
+    image_path = Path(__file__).with_name("sani.png")
+    if not image_path.is_file():
+        raise HTTPException(404, "Account watermark image not found")
+    return FileResponse(image_path, media_type="image/png", headers={"Cache-Control":"public, max-age=3600"})
+
 @app.get("/12219512.png", include_in_schema=False)
 async def brand_image():
     from pathlib import Path
