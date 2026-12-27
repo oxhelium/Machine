@@ -310,6 +310,28 @@ body[data-theme="light"] .music-signal i{background:linear-gradient(180deg,#0369
 @media(max-width:560px){.subtitle{gap:6px;font-size:10px;letter-spacing:1.8px}.music-signal{height:12px;gap:1.5px}.music-signal i{width:1.7px}}
 @media(prefers-reduced-motion:reduce){.music-signal i{animation:none;height:5px}}
 
+
+/* Force a true independent equalizer motion and give every bar its own color */
+.music-signal{height:14px!important;align-items:center!important;gap:2px!important}
+.music-signal i{
+  display:block!important;width:2px!important;height:13px!important;min-height:2px!important;
+  flex:0 0 2px!important;border:0!important;border-radius:4px!important;
+  background:#22d3ee!important;opacity:.95!important;
+  transform:scaleY(.22)!important;transform-origin:50% 50%!important;
+  animation:signalBounce2026 .62s ease-in-out infinite alternate!important;
+  box-shadow:0 0 5px currentColor!important;
+}
+.music-signal i:nth-child(5n+1){background:#22d3ee!important;color:#22d3ee!important;animation-duration:.48s!important}
+.music-signal i:nth-child(5n+2){background:#a78bfa!important;color:#a78bfa!important;animation-duration:.73s!important}
+.music-signal i:nth-child(5n+3){background:#34d399!important;color:#34d399!important;animation-duration:.56s!important}
+.music-signal i:nth-child(5n+4){background:#fbbf24!important;color:#fbbf24!important;animation-duration:.86s!important}
+.music-signal i:nth-child(5n){background:#fb7185!important;color:#fb7185!important;animation-duration:.66s!important}
+.music-signal i:nth-child(1){animation-delay:-.41s!important}.music-signal i:nth-child(2){animation-delay:-.13s!important}.music-signal i:nth-child(3){animation-delay:-.52s!important}.music-signal i:nth-child(4){animation-delay:-.24s!important}.music-signal i:nth-child(5){animation-delay:-.61s!important}.music-signal i:nth-child(6){animation-delay:-.31s!important}.music-signal i:nth-child(7){animation-delay:-.55s!important}.music-signal i:nth-child(8){animation-delay:-.18s!important}.music-signal i:nth-child(9){animation-delay:-.46s!important}.music-signal i:nth-child(10){animation-delay:-.08s!important}.music-signal i:nth-child(11){animation-delay:-.37s!important}.music-signal i:nth-child(12){animation-delay:-.58s!important}.music-signal i:nth-child(13){animation-delay:-.21s!important}
+@keyframes signalBounce2026{from{transform:scaleY(.18);opacity:.55}to{transform:scaleY(1);opacity:1}}
+body[data-theme="light"] .music-signal i{box-shadow:0 0 5px currentColor!important}
+@media(max-width:560px){.music-signal{height:12px!important;gap:1.5px!important}.music-signal i{height:11px!important;width:1.7px!important;flex-basis:1.7px!important}}
+@media(prefers-reduced-motion:reduce){.music-signal i{animation:signalBounce2026 .62s ease-in-out infinite alternate!important}}
+
 </style>
 </head>
 <body>
