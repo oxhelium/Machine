@@ -607,6 +607,8 @@ function applyTheme(theme){
  setOn(false);
 }
 
+initHeaderMusic();
+
 function installHeaderRoute(){
  const hero=document.querySelector(".hero"),avatar=document.querySelector(".avatar"),photo=document.querySelector(".header-photo"),brand=document.querySelector(".brand"),heading=brand&&brand.querySelector("h1"),subtitle=brand&&brand.querySelector(".subtitle");
  if(!hero||!avatar||!photo||!heading||!subtitle)return;
