@@ -370,13 +370,22 @@ body[data-theme="light"] .music-toggle[aria-checked="true"]{background:#a7f3d0;b
  .music-toggle-knob{width:10px;height:10px;font-size:5px}
 }
 
+/* Compact playlist controls and Apple Music embed panel */
+.music-nav{appearance:none;border:1px solid #38bdf877;background:#10263d;color:#d9f4ff;border-radius:6px;min-width:23px;height:19px;padding:0 3px;font-size:11px;line-height:1;cursor:pointer;vertical-align:middle}
+.music-nav:active{transform:scale(.94)}
+.music-player-panel{margin-top:7px;width:min(100%,660px);}
+.music-player-panel[hidden]{display:none!important}
+.music-track-title{font:700 10px/1.4 Arial,sans-serif;letter-spacing:.04em;color:#8be9ff;margin:0 0 4px 2px}
+#apple-music-player{display:block;border:0;min-height:150px}
+#header-music{display:none}
+body[data-theme="light"] .music-nav{background:#eff6ff;color:#075985;border-color:#0284c788}
 </style>
 </head>
 <body>
 <div class="shell">
 <header class="hero">
   <div class="avatar" aria-hidden="true"><img src="/12219512.png?v=20271227" alt="SMS logo"></div>
-  <div class="brand"><h1><span class="highlight"><svg class="sms-art" viewBox="0 0 128 56" role="img" aria-label="SMS"><defs><linearGradient id="smsMetal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".28" stop-color="#9beaff"/><stop offset=".58" stop-color="#b9a5ff"/><stop offset=".82" stop-color="#e6f7ff"/><stop offset="1" stop-color="#5eead4"/></linearGradient><linearGradient id="smsUnderline" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#38bdf8" stop-opacity="0"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d399" stop-opacity="0"/></linearGradient><filter id="smsGlow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="2.1" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g fill="url(#smsMetal)" stroke="#dff8ff" stroke-opacity=".48" stroke-width=".65" paint-order="stroke" filter="url(#smsGlow)" font-family="Georgia,Times New Roman,serif" font-weight="900"><text x="2" y="44" font-size="51" textLength="43" lengthAdjust="spacingAndGlyphs">S</text><text x="43" y="40" font-size="38" textLength="34" lengthAdjust="spacingAndGlyphs">M</text><text x="76" y="44" font-size="51" textLength="43" lengthAdjust="spacingAndGlyphs">S</text></g><path d="M5 50 Q64 57 123 50" fill="none" stroke="url(#smsUnderline)" stroke-width="1.7" stroke-linecap="round"/></svg> Market Maker</span><span id="connection-dots" class="status-dots connecting" role="img" aria-label="Connecting to DeepX"><i></i><i></i><i></i><i></i></span><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch to day mode" title="Switch theme"><span class="sun" aria-hidden="true">☀️</span><span class="moon" aria-hidden="true">🌙</span></button></h1><p class="subtitle">Automated Trading Engine <button type="button" id="music-toggle" class="music-toggle" role="switch" aria-checked="false" aria-label="Play background music" title="Play music"><span class="music-toggle-knob" aria-hidden="true">▶</span></button> <span class="music-signal" id="music-signal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></p><audio id="header-music" preload="none" src="/Mon-Majhi-Khobordar.mp3"></audio></div>
+  <div class="brand"><h1><span class="highlight"><svg class="sms-art" viewBox="0 0 128 56" role="img" aria-label="SMS"><defs><linearGradient id="smsMetal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".28" stop-color="#9beaff"/><stop offset=".58" stop-color="#b9a5ff"/><stop offset=".82" stop-color="#e6f7ff"/><stop offset="1" stop-color="#5eead4"/></linearGradient><linearGradient id="smsUnderline" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#38bdf8" stop-opacity="0"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d399" stop-opacity="0"/></linearGradient><filter id="smsGlow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="2.1" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g fill="url(#smsMetal)" stroke="#dff8ff" stroke-opacity=".48" stroke-width=".65" paint-order="stroke" filter="url(#smsGlow)" font-family="Georgia,Times New Roman,serif" font-weight="900"><text x="2" y="44" font-size="51" textLength="43" lengthAdjust="spacingAndGlyphs">S</text><text x="43" y="40" font-size="38" textLength="34" lengthAdjust="spacingAndGlyphs">M</text><text x="76" y="44" font-size="51" textLength="43" lengthAdjust="spacingAndGlyphs">S</text></g><path d="M5 50 Q64 57 123 50" fill="none" stroke="url(#smsUnderline)" stroke-width="1.7" stroke-linecap="round"/></svg> Market Maker</span><span id="connection-dots" class="status-dots connecting" role="img" aria-label="Connecting to DeepX"><i></i><i></i><i></i><i></i></span><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch to day mode" title="Switch theme"><span class="sun" aria-hidden="true">☀️</span><span class="moon" aria-hidden="true">🌙</span></button></h1><p class="subtitle">Automated Trading Engine <button type="button" id="music-prev" class="music-nav" aria-label="Previous song" title="Previous song">⏮</button> <button type="button" id="music-toggle" class="music-toggle" role="switch" aria-checked="false" aria-label="Turn music player on" title="Turn music player on"><span class="music-toggle-knob" aria-hidden="true">▶</span></button> <button type="button" id="music-next" class="music-nav" aria-label="Next song" title="Next song">⏭</button> <span class="music-signal" id="music-signal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></p><div id="music-player-panel" class="music-player-panel" hidden><div id="music-track-title" class="music-track-title">Mon Majhi Khobordar</div><iframe id="apple-music-player" title="Apple Music player" allow="autoplay *; encrypted-media *; fullscreen *; clipboard-write" frameborder="0" height="150" style="width:100%;max-width:660px;overflow:hidden;border-radius:12px;background:transparent" sandbox="allow-forms allow-popups allow-same-origin allow-scripts allow-top-navigation-by-user-activation"></iframe></div><audio id="header-music" preload="none" src="/Mon-Majhi-Khobordar.mp3"></audio></div>
   <img class="header-photo" src="/sani.png?v=20261227-3" alt="" aria-hidden="true">
 </header>
 
@@ -541,65 +550,62 @@ function applyTheme(theme){
 /* Click-to-play header music with a live analyser-driven equalizer */
 (function initHeaderMusic(){
  const audio=$("header-music"),button=$("music-toggle"),signal=$("music-signal");
- if(!audio||!button||!signal)return;
+ const prev=$("music-prev"),next=$("music-next"),panel=$("music-player-panel");
+ const iframe=$("apple-music-player"),trackTitle=$("music-track-title");
+ if(!audio||!button||!signal||!prev||!next||!panel||!iframe||!trackTitle)return;
+ const tracks=[
+  {title:"Mon Majhi Khobordar",type:"file"},
+  {title:"Kenba Tare Sope Dilam",url:"https://embed.music.apple.com/gb/song/kenba-tare-sope-dilam/1830979509"},
+  {title:"Ay Je Duniya Kiser O Lagiya",url:"https://embed.music.apple.com/gb/song/ay-je-duniya-kiser-o-lagiya/1830979508"},
+  {title:"Premer Mora Jole Dube Na",url:"https://embed.music.apple.com/gb/song/premer-mora-jole-dube-na/1830979353"},
+  {title:"Shonogo Ruposhi Konnago",url:"https://embed.music.apple.com/gb/song/shonogo-ruposhi-konnago/1830979343"},
+  {title:"Amar Praner Pran Pakhi",url:"https://embed.music.apple.com/gb/song/amar-praner-pran-pakhi/1830979341"},
+  {title:"হলুদিয়া পাখি",url:"https://embed.music.apple.com/gb/song/%E0%A6%B9%E0%A6%B2-%E0%A6%A6-%E0%A6%AF-%E0%A6%AA-%E0%A6%96/1773062849"},
+  {title:"শোনো গো রূপসী",url:"https://embed.music.apple.com/gb/song/%E0%A6%B6-%E0%A6%A8-%E0%A6%97-%E0%A6%B0-%E0%A6%AA%E0%A6%B8/1773062847"}
+ ];
+ let index=0,on=false,audioContext=null,analyser=null,frame=0;
  const bars=Array.from(signal.querySelectorAll("i"));
- let audioContext=null,analyser=null,source=null,frame=0;
  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
- function setPlaying(on){
-  button.setAttribute("aria-checked",String(on));
-  button.setAttribute("aria-label",on?"Turn music off":"Play background music");
-  button.title=on?"Turn music off":"Play music";
-  const knob=button.querySelector(".music-toggle-knob");
-  if(knob)knob.textContent=on?"Ⅱ":"▶";
-  signal.classList.toggle("is-playing",on);
+ function renderTrack(){
+  const track=tracks[index];trackTitle.textContent=(index+1)+"/"+tracks.length+" · "+track.title;
+  if(on){
+   if(track.type==="file"){
+    iframe.removeAttribute("src");iframe.hidden=true;audio.hidden=false;
+    if(audio.paused){audio.currentTime=0;audio.play().then(()=>startMeter()).catch(err=>console.warn("Local track playback:",err));}
+   }else{
+    audio.pause();audio.currentTime=0;stopMeter();audio.hidden=true;iframe.hidden=false;iframe.src=track.url;
+   }
+  }else{iframe.removeAttribute("src");iframe.hidden=true;audio.pause();audio.currentTime=0;audio.hidden=true;}
  }
- function stopMeter(){
-  if(frame){cancelAnimationFrame(frame);frame=0}
-  bars.forEach(bar=>bar.style.removeProperty("--level"));
+ function setOn(value){
+  on=value;button.setAttribute("aria-checked",String(on));
+  button.setAttribute("aria-label",on?"Turn music player off":"Turn music player on");
+  button.title=on?"Turn music player off":"Turn music player on";
+  const knob=button.querySelector(".music-toggle-knob");if(knob)knob.textContent=on?"Ⅱ":"▶";
+  signal.classList.toggle("is-playing",on);panel.hidden=!on;renderTrack();
  }
+ function stopMeter(){if(frame){cancelAnimationFrame(frame);frame=0;}bars.forEach(b=>{b.style.transform="";});}
  function meter(){
-  if(!analyser||audio.paused){stopMeter();return}
-  const data=new Uint8Array(analyser.frequencyBinCount);
-  analyser.getByteFrequencyData(data);
+  if(!analyser||audio.paused){stopMeter();return;}
+  const data=new Uint8Array(analyser.frequencyBinCount);analyser.getByteFrequencyData(data);
   const usable=Math.max(1,Math.floor(data.length*.72));
-  bars.forEach((bar,index)=>{
-   const start=Math.floor(index*usable/bars.length),end=Math.max(start+1,Math.floor((index+1)*usable/bars.length));
-   let sum=0;for(let n=start;n<end;n++)sum+=data[n];
-   const level=Math.max(.08,Math.min(1,(sum/(end-start))/150));
-   bar.style.setProperty("--level",level.toFixed(3));
-   bar.style.transform="scaleY("+level.toFixed(3)+")";
-  });
+  bars.forEach((bar,i)=>{const a=Math.floor(i*usable/bars.length),b=Math.max(a+1,Math.floor((i+1)*usable/bars.length));let sum=0;for(let n=a;n<b;n++)sum+=data[n];bar.style.transform="scaleY("+Math.max(.08,Math.min(1,(sum/(b-a))/150)).toFixed(3)+")";});
   frame=requestAnimationFrame(meter);
  }
- async function turnOn(){
-  button.disabled=true;
+ function startMeter(){
+  if(!AudioContextClass||!on||tracks[index].type!=="file")return;
   try{
-   if(AudioContextClass){
-    if(!audioContext){
-     audioContext=new AudioContextClass();
-     analyser=audioContext.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.78;
-     source=audioContext.createMediaElementSource(audio);
-     source.connect(analyser);analyser.connect(audioContext.destination);
-    }
-    if(audioContext.state==="suspended")await audioContext.resume();
-   }
-   await audio.play();
-   setPlaying(true);
-   if(analyser&&!frame)frame=requestAnimationFrame(meter);
-  }catch(error){
-   audio.pause();audio.currentTime=0;setPlaying(false);stopMeter();
-   console.error("Header music could not start:",error);
-   button.title="Music could not start — tap to retry";
-  }finally{button.disabled=false}
+   if(!audioContext){audioContext=new AudioContextClass();analyser=audioContext.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.78;audioContext.createMediaElementSource(audio).connect(analyser);analyser.connect(audioContext.destination);}
+   audioContext.resume().then(()=>{if(!frame)frame=requestAnimationFrame(meter);});
+  }catch(e){console.warn("Music analyser unavailable:",e);}
  }
- function turnOff(){
-  audio.pause();audio.currentTime=0;setPlaying(false);stopMeter();
- }
- button.addEventListener("click",()=>button.getAttribute("aria-checked")==="true"?turnOff():turnOn());
- audio.addEventListener("ended",()=>{setPlaying(false);stopMeter()});
- audio.addEventListener("pause",()=>{if(audio.currentTime===0||audio.ended){setPlaying(false);stopMeter()}});
- setPlaying(false);
-})();
+ prev.addEventListener("click",()=>{index=(index-1+tracks.length)%tracks.length;renderTrack();});
+ next.addEventListener("click",()=>{index=(index+1)%tracks.length;renderTrack();});
+ button.addEventListener("click",()=>setOn(!on));
+ audio.addEventListener("play",startMeter);
+ audio.addEventListener("ended",()=>{stopMeter();index=(index+1)%tracks.length;if(on)renderTrack();});
+ setOn(false);
+}
 
 function installHeaderRoute(){
  const hero=document.querySelector(".hero"),avatar=document.querySelector(".avatar"),photo=document.querySelector(".header-photo"),brand=document.querySelector(".brand"),heading=brand&&brand.querySelector("h1"),subtitle=brand&&brand.querySelector(".subtitle");
