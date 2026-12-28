@@ -47,6 +47,18 @@ async def account_watermark_image():
         raise HTTPException(404, "Account watermark image not found")
     return FileResponse(image_path, media_type="image/png", headers={"Cache-Control":"public, max-age=3600"})
 
+@app.get("/Mon-Majhi-Khobordar.mp3", include_in_schema=False)
+async def header_music():
+    from pathlib import Path
+    audio_path = Path(__file__).with_name("Mon-Majhi-Khobordar.mp3")
+    if not audio_path.is_file():
+        raise HTTPException(404, "Header music file not found")
+    return FileResponse(
+        audio_path,
+        media_type="audio/mpeg",
+        headers={"Cache-Control": "public, max-age=86400", "Accept-Ranges": "bytes"},
+    )
+
 @app.get("/12219512.png", include_in_schema=False)
 async def brand_image():
     from pathlib import Path
