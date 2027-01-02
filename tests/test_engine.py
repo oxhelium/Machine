@@ -194,3 +194,46 @@ def test_weekly_volume_parses_string_false_has_next():
     engine.wallet = "wallet"
     engine.api = SimpleNamespace(v1=SimpleNamespace(account=FakeAccount()))
     assert asyncio.run(engine._weekly_volume_from_trades()) == Decimal("6")
+
+
+
+def test_manual_ranges_are_exactly_the_requested_choices():
+    from config import MANUAL_RANGES
+    assert MANUAL_RANGES == (
+        (1000, 1200), (1200, 1250), (1250, 1500), (1500, 2000),
+        (2000, 2500), (2500, 3000), (3000, 3500), (3500, 4000),
+        (4000, 4500), (4500, 5000), (5000, 6000),
+    )
+
+
+def test_default_high_equity_range_is_1200_to_1250():
+    engine = MachineEngine()
+    assert engine.range_min == Decimal("1200")
+    assert engine.range_max == Decimal("1250")
+
+
+def test_dashboard_controls_persist_across_engine_restart(tmp_path):
+    state_file = tmp_path / "state" / "control_state.json"
+    first = MachineEngine()
+    first.control_state_path = state_file
+    first.enabled["DOGE"] = False
+    first.range_min = Decimal("1200")
+    first.range_max = Decimal("1250")
+    first._save_control_state()
+
+    second = MachineEngine()
+    second.control_state_path = state_file
+    second._load_control_state()
+    assert second.enabled["DOGE"] is False
+    assert second.enabled["BTC"] is True
+    assert (second.range_min, second.range_max) == (Decimal("1200"), Decimal("1250"))
+
+
+def test_invalid_saved_range_is_ignored(tmp_path):
+    state_file = tmp_path / "control_state.json"
+    state_file.write_text('{"pairs":{"BTC":false},"range_min":1234,"range_max":5678}')
+    engine = MachineEngine()
+    engine.control_state_path = state_file
+    engine._load_control_state()
+    assert engine.enabled["BTC"] is False
+    assert (engine.range_min, engine.range_max) == (Decimal("1200"), Decimal("1250"))
