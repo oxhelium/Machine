@@ -451,8 +451,6 @@ class MachineEngine:
         while not self._stop.is_set():
             try:
                 await self._worker_cycle(symbol)
-                self.worker_initialized.add(symbol)
-                self.startup_reconciled = len(self.worker_initialized) == len(SYMBOLS)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
@@ -484,6 +482,8 @@ class MachineEngine:
         )
         self.status[symbol]["mark_price_raw"] = str(mark_raw)
         await self._manage_symbol(symbol, market_id, tick, step, min_qty, market, int(mark_raw))
+        self.worker_initialized.add(symbol)
+        self.startup_reconciled = len(self.worker_initialized) == len(SYMBOLS)
 
     async def _load_markets(self) -> None:
         for symbol in SYMBOLS:
