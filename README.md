@@ -5,12 +5,17 @@ The web process starts the DeepX engine automatically from FastAPI lifespan. Wit
 **Automatic live execution is enabled by default** (`ENABLE_LIVE_TRADING=true`). The default network remains DeepX testnet. Set runtime secrets in the host's secret manager; never commit private keys. Set `NET` and `SUBSTRATE_WS` explicitly if choosing another network.
 
 ## Execution rules
-- Equity >= $500: eight symbols, random entry notional within the selected range (default $2,000–$2,250), maker-only `post_only=1`.
+- Equity >= $500: eight symbols, random entry notional within the selected dashboard range (default $1,200–$1,250), maker-only `post_only=1`.
 - Equity < $500: SOL, BTC, ETH, GOLD only; equal target notional per pair = equity × 25 × 90% / 4; `post_only=0`.
 - Entries and modifications are kept within three ticks of the latest mark; initial target is two ticks away. Position exits use the actual current position quantity and a reduce-only order.
 - Partial entry: cancel remaining same-side entry quantity after a position is detected; close the actual live position size. Partial close: re-read the actual position and atomically modify the remaining close order.
 - Atomic modification uses the pinned SDK's synchronous `ChainClient.perp_market.modify_order`; placement/cancellation use the async client.
 - Startup clears all active perp orders in the account before any fresh entries. It then closes positions on the eight configured markets and does not start entries until those markets are verified flat.
+
+## Dashboard controls
+- High-equity notional choices: $1,000–$1,200, $1,200–$1,250, $1,250–$1,500, $1,500–$2,000, $2,000–$2,500, $2,500–$3,000, $3,000–$3,500, $3,500–$4,000, $4,000–$4,500, $4,500–$5,000, and $5,000–$6,000.
+- The selected range and each symbol's ON/OFF state are saved in `state/control_state.json` and restored after process restart. Mount `state/` on persistent storage if the host may replace the container or filesystem.
+- A newly selected range applies to subsequent entry sizing; existing open positions continue to use their actual position size for exits.
 
 ## Supported symbols
 BTC, ETH, SOL, DOGE, HYPE, SUI, ZEC, GOLD. Perpetual market IDs are discovered from the SDK's `MarketResolver` / `/v1/perp/markets` endpoint. The app will show a symbol as unavailable rather than inventing an ID.
