@@ -53,8 +53,11 @@ class MachineEngine:
         self.last_position_side: dict[str, bool] = {}
         self.last_position_size: dict[str, int] = {}
         self.next_side_by_symbol = {s: s in {"BTC", "SOL", "HYPE", "ZEC"} for s in SYMBOLS}
-        self._flat_check_lock = asyncio.Lock()
-        self._last_flat_check = 0.0
+        # A short-lived shared snapshot avoids eight duplicate account-wide order reads.
+        self._active_orders_cache: list[Any] = []
+        self._active_orders_cache_at = 0.0
+        self._active_orders_cache_lock = asyncio.Lock()
+        self.worker_initialized: set[str] = set()
         # Keep transaction tickets whose outcome is uncertain; never duplicate-submit.
         self.uncertain_orders: dict[str, Any] = {}
         self.reconcile_hold_until: dict[str, float] = {}
@@ -339,14 +342,16 @@ class MachineEngine:
                     )
                     for symbol in SYMBOLS
                 }
-                self.add_log("INFO","SYSTEM",f"Connected to DeepX {settings.net}; live execution is {'ENABLED' if self.live else 'DISABLED'}.")
-                await self._load_markets()
+                self.market_cache.clear()
+                self.worker_initialized.clear()
+                self.startup_reconciled = False
+                self._active_orders_cache = []
+                self._active_orders_cache_at = 0.0
+                self.add_log("INFO","SYSTEM",f"Connected to DeepX {settings.net}; live execution is {'ENABLED' if self.live else 'DISABLED'}. Market discovery is per-worker.")
                 try:
                     await self._refresh_account_once()
                 except Exception as exc:
                     self.add_log("ERROR","ACCOUNT",f"Initial account refresh failed; exits still run, new entries wait for equity: {type(exc).__name__}: {exc}")
-                if self.live:
-                    await self._startup_reconcile()
                 self.workers = {
                     symbol: asyncio.create_task(self._worker_guard(symbol), name=f"worker-{symbol}")
                     for symbol in SYMBOLS
@@ -446,6 +451,8 @@ class MachineEngine:
         while not self._stop.is_set():
             try:
                 await self._worker_cycle(symbol)
+                self.worker_initialized.add(symbol)
+                self.startup_reconciled = len(self.worker_initialized) == len(SYMBOLS)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
@@ -458,14 +465,8 @@ class MachineEngine:
     async def _worker_cycle(self, symbol: str) -> None:
         if await self._resolve_uncertain_order(symbol):
             return
-        hold_until = self.reconcile_hold_until.get(symbol, 0.0)
-        if time.monotonic() < hold_until:
-            self.status[symbol]["state"] = "reconciling transaction"
-            return
         if not self.api or not self.async_chain:
-            self.status[symbol]["state"] = "not_configured"
-            await asyncio.sleep(1)
-            return
+            raise RuntimeError("DeepX connection is not ready for this market worker")
         # Resolve each market once per connection from SDK metadata.
         market = self.market_cache.get(symbol)
         if market is None:
@@ -505,11 +506,29 @@ class MachineEngine:
                 "quote_decimal": int(quote_decimal),
             })
 
+    async def _active_orders_snapshot(self, symbol: str) -> list[Any]:
+        """Coalesce the SDK's account-wide active-order query without a market gate."""
+        if time.monotonic() - self._active_orders_cache_at <= 0.15:
+            return list(self._active_orders_cache)
+        async with self._active_orders_cache_lock:
+            if time.monotonic() - self._active_orders_cache_at <= 0.15:
+                return list(self._active_orders_cache)
+            orders = await asyncio.to_thread(
+                self.sync_clients[symbol].perp_market.user_active_orders,
+                user=settings.subaccount,
+            )
+            self._active_orders_cache = list(orders)
+            self._active_orders_cache_at = time.monotonic()
+            return list(self._active_orders_cache)
+
+    def _invalidate_active_orders_snapshot(self) -> None:
+        self._active_orders_cache_at = 0.0
+
     async def _positions_orders(self, symbol: str, market_id: int):
         client = self.sync_clients[symbol].perp_market
         positions, active_orders = await asyncio.gather(
             asyncio.to_thread(client.user_perp_positions, user=settings.subaccount, market_ids=[market_id]),
-            asyncio.to_thread(client.user_active_orders, user=settings.subaccount),
+            self._active_orders_snapshot(symbol),
         )
         position = next((p for p in positions if int(p.market_id) == market_id and int(p.base_asset_amount) != 0), None)
         active = [o for o in active_orders if int(o.market_id) == market_id]
@@ -541,14 +560,14 @@ class MachineEngine:
             state = getattr(getattr(pending, "state", None), "value", str(getattr(pending, "state", ""))).lower()
             if bool(getattr(pending, "safe_to_retry", False)) or state in {"failed", "not_included"}:
                 self.uncertain_orders.pop(symbol, None)
-                self.reconcile_hold_until[symbol] = time.monotonic() + 2.0
+                self._invalidate_active_orders_snapshot()
                 self.add_log("WARNING", symbol, f"Transaction outcome resolved as {state or 'not submitted'}; rechecking account state before another order.")
                 return True
             self.status[symbol]["state"] = "transaction pending"
             self.status[symbol]["last_error"] = f"{type(exc).__name__}: {exc}"
             return True
         self.uncertain_orders.pop(symbol, None)
-        self.reconcile_hold_until[symbol] = time.monotonic() + 2.0
+        self._invalidate_active_orders_snapshot()
         self.add_log("INFO", symbol, f"Previously timed-out transaction reconciled successfully; account state will be refreshed before another order. Result={result}")
         return True
 
@@ -559,7 +578,9 @@ class MachineEngine:
         )
         try:
             await pending.executed()
+            self._invalidate_active_orders_snapshot()
         except Exception as exc:
+            self._invalidate_active_orders_snapshot()
             tracked = getattr(exc, "pending", None) or pending
             if not bool(getattr(tracked, "safe_to_retry", False)):
                 self.uncertain_orders[symbol] = tracked
@@ -617,6 +638,7 @@ class MachineEngine:
                 order_type="limit", reduce_only=bool(closing), post_only=self._post_only(),
             )
             result = await pending.executed(timeout=20.0)
+            self._invalidate_active_orders_snapshot()
         except Exception as exc:
             tracked = getattr(exc, "pending", None) or pending
             if tracked is not None and not bool(getattr(tracked, "safe_to_retry", False)):
@@ -648,51 +670,12 @@ class MachineEngine:
                 self.add_log("ERROR", symbol, f"Modify outcome UNKNOWN; duplicate modify blocked pending reconciliation. {type(exc).__name__}: {exc}")
                 return
             if "22_13" in message or "ordernotfound" in message or "order not found" in message:
-                self.reconcile_hold_until[symbol] = time.monotonic() + 3.0
+                self._invalidate_active_orders_snapshot()
                 self.add_log("WARNING", symbol, f"Modify skipped because the old order no longer exists; refreshing position/order state before replacement. {type(exc).__name__}: {exc}")
                 return
             raise
+        self._invalidate_active_orders_snapshot()
         self._add_trade_log("Modify", symbol, side_long, market, price, remaining_size)
-
-    async def _startup_reconcile(self) -> None:
-        """Cancel every account perp order on the managed markets before any new entry."""
-        market_ids = {int(self.market_cache[s].id) for s in SYMBOLS}
-        active = await asyncio.to_thread(
-            self.sync_clients[SYMBOLS[0]].perp_market.user_active_orders,
-            user=settings.subaccount,
-        )
-        for order in active:
-            mid = int(order.market_id)
-            await self._cancel_order(mid, int(order.order_id))
-            self.add_log("WARNING", "SYSTEM", f"Startup canceled pending order {order.order_id} market={mid}")
-        # Re-read after cancellations; any order still active blocks fresh entries.
-        active_after = await asyncio.to_thread(
-            self.sync_clients[SYMBOLS[0]].perp_market.user_active_orders,
-            user=settings.subaccount,
-        )
-        unresolved = list(active_after)
-        if unresolved:
-            raise RuntimeError(f"Startup reconciliation: {len(unresolved)} pending orders remain")
-        self.startup_reconciled = False
-        self.add_log("INFO", "SYSTEM", "Startup pending-order cleanup confirmed; existing positions will be closed before entries.")
-
-    async def _check_all_flat(self) -> bool:
-        if self.startup_reconciled:
-            return True
-        async with self._flat_check_lock:
-            if self.startup_reconciled:
-                return True
-            if time.monotonic() - self._last_flat_check < 1.0:
-                return False
-            self._last_flat_check = time.monotonic()
-            checks = await asyncio.gather(*[
-                self._positions_orders(s, int(self.market_cache[s].id)) for s in SYMBOLS
-            ])
-            if any(pos is not None or orders for pos, orders in checks):
-                return False
-            self.startup_reconciled = True
-            self.add_log("INFO", "SYSTEM", "All managed markets verified flat; automatic entries enabled.")
-            return True
 
     async def _manage_symbol(self, symbol: str, market_id: int, tick: Decimal,
                              step: Decimal, min_qty: Decimal, market: Any, mark_raw: int) -> None:
@@ -745,7 +728,6 @@ class MachineEngine:
             self._add_trade_log("Close", symbol, was_long, market, mark_raw, closed_size)
             for order in orders:
                 await self._cancel_order(market_id, int(order.order_id))
-            await self._check_all_flat()
             self.status[symbol]["state"] = "close confirmed; clearing residual orders"
             return
 
@@ -778,9 +760,6 @@ class MachineEngine:
             self.status[symbol]["state"] = "entry order working"
             return
 
-        if not await self._check_all_flat():
-            self.status[symbol]["state"] = "startup reconciliation"
-            return
         if symbol not in self.effective_symbols():
             self.status[symbol]["state"] = "disabled"
             return
