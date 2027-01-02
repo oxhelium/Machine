@@ -237,3 +237,65 @@ def test_invalid_saved_range_is_ignored(tmp_path):
     engine._load_control_state()
     assert engine.enabled["BTC"] is False
     assert (engine.range_min, engine.range_max) == (Decimal("1200"), Decimal("1250"))
+
+
+
+def test_market_workers_have_no_portfolio_wide_flat_gate():
+    engine = MachineEngine()
+    assert not hasattr(engine, "_check_all_flat")
+    assert not hasattr(engine, "_startup_reconcile")
+    assert engine.worker_initialized == set()
+
+
+def test_active_order_snapshot_is_coalesced_and_invalidated():
+    import asyncio
+    from types import SimpleNamespace
+
+    calls = []
+
+    class FakePerpMarket:
+        def user_active_orders(self, *, user):
+            calls.append(user)
+            return [{"order_id": 7}]
+
+    engine = MachineEngine()
+    engine.sync_clients = {"BTC": SimpleNamespace(perp_market=FakePerpMarket())}
+
+    async def run():
+        first, second = await asyncio.gather(
+            engine._active_orders_snapshot("BTC"),
+            engine._active_orders_snapshot("BTC"),
+        )
+        assert first == second == [{"order_id": 7}]
+        engine._invalidate_active_orders_snapshot()
+        third = await engine._active_orders_snapshot("BTC")
+        assert third == [{"order_id": 7}]
+
+    asyncio.run(run())
+    assert len(calls) == 2
+
+
+def test_market_workers_initialize_independently():
+    import asyncio
+
+    engine = MachineEngine()
+    completed = set()
+
+    async def fake_cycle(symbol):
+        await asyncio.sleep(0)
+        completed.add(symbol)
+        if len(completed) == 2:
+            engine._stop.set()
+
+    engine._worker_cycle = fake_cycle
+
+    async def run():
+        await asyncio.gather(
+            engine._worker_guard("BTC"),
+            engine._worker_guard("ETH"),
+        )
+
+    asyncio.run(run())
+    assert completed == {"BTC", "ETH"}
+    assert engine.worker_initialized == {"BTC", "ETH"}
+    assert engine.startup_reconciled is False
