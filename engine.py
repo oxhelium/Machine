@@ -60,7 +60,6 @@ class MachineEngine:
         self.worker_initialized: set[str] = set()
         # Keep transaction tickets whose outcome is uncertain; never duplicate-submit.
         self.uncertain_orders: dict[str, Any] = {}
-        self.reconcile_hold_until: dict[str, float] = {}
         self._weekly_volume_last_fetch = 0.0
 
     def _load_control_state(self) -> None:
@@ -642,6 +641,7 @@ class MachineEngine:
         except Exception as exc:
             tracked = getattr(exc, "pending", None) or pending
             if tracked is not None and not bool(getattr(tracked, "safe_to_retry", False)):
+                self._invalidate_active_orders_snapshot()
                 self.uncertain_orders[symbol] = tracked
                 snap = tracked.snapshot() if callable(getattr(tracked, "snapshot", None)) else None
                 tx_hash = getattr(snap, "tx_hash", None) or getattr(tracked, "tx_hash", "unknown")
@@ -666,6 +666,7 @@ class MachineEngine:
             message = str(exc).lower()
             tracked = getattr(exc, "pending", None)
             if tracked is not None and not bool(getattr(tracked, "safe_to_retry", False)):
+                self._invalidate_active_orders_snapshot()
                 self.uncertain_orders[symbol] = tracked
                 self.add_log("ERROR", symbol, f"Modify outcome UNKNOWN; duplicate modify blocked pending reconciliation. {type(exc).__name__}: {exc}")
                 return
