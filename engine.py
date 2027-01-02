@@ -75,7 +75,7 @@ class MachineEngine:
                 self.range_min, self.range_max = Decimal(low), Decimal(high)
         except FileNotFoundError:
             return
-        except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError, TypeError, AttributeError, json.JSONDecodeError) as exc:
             log.warning("Ignoring invalid dashboard control state: %s", type(exc).__name__)
 
     def _save_control_state(self) -> None:
