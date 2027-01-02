@@ -30,7 +30,7 @@ class MachineEngine:
         self.enabled = {s: True for s in SYMBOLS}
         self.range_min = settings.default_min_notional
         self.range_max = settings.default_max_notional
-        self.control_state_path = Path(os.getenv("MACHINE_CONTROL_STATE_FILE", "state/control_state.json"))
+        self.control_state_path = Path(os.getenv("MACHINE_CONTROL_STATE_FILE", str(Path(__file__).resolve().parent / "state" / "control_state.json")))
         self._load_control_state()
         self.status: dict[str, dict[str, Any]] = {s: {"state":"starting","last_error":None,"market_id":None} for s in SYMBOLS}
         self.logs: list[dict[str, str]] = []
