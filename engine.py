@@ -481,9 +481,12 @@ class MachineEngine:
             self.sync_clients[symbol].perp_market.mark_price_for, market_id=market_id
         )
         self.status[symbol]["mark_price_raw"] = str(mark_raw)
+        if symbol not in self.worker_initialized:
+            if self.live:
+                await self._startup_reconcile_symbol(symbol, market_id)
+            self.worker_initialized.add(symbol)
+            self.startup_reconciled = len(self.worker_initialized) == len(SYMBOLS)
         await self._manage_symbol(symbol, market_id, tick, step, min_qty, market, int(mark_raw))
-        self.worker_initialized.add(symbol)
-        self.startup_reconciled = len(self.worker_initialized) == len(SYMBOLS)
 
     async def _load_markets(self) -> None:
         for symbol in SYMBOLS:
@@ -505,6 +508,17 @@ class MachineEngine:
                 "base_decimal": int(market.base_decimal),
                 "quote_decimal": int(quote_decimal),
             })
+
+    async def _startup_reconcile_symbol(self, symbol: str, market_id: int) -> None:
+        """Clear only this worker's market orders before it manages that market."""
+        _, orders = await self._positions_orders(symbol, market_id)
+        for order in orders:
+            await self._cancel_order(market_id, int(order.order_id))
+        if orders:
+            self.add_log(
+                "WARNING", symbol,
+                f"Startup cleared {len(orders)} pending order(s) for this market only",
+            )
 
     async def _active_orders_snapshot(self, symbol: str) -> list[Any]:
         """Coalesce the SDK's account-wide active-order query without a market gate."""
