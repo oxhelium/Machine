@@ -284,6 +284,8 @@ def test_market_workers_initialize_independently():
     async def fake_cycle(symbol):
         await asyncio.sleep(0)
         completed.add(symbol)
+        engine.worker_initialized.add(symbol)
+        engine.startup_reconciled = len(engine.worker_initialized) == len(SYMBOLS)
         if len(completed) == 2:
             engine._stop.set()
 
