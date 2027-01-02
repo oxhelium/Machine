@@ -1,8 +1,9 @@
 from __future__ import annotations
-import asyncio, logging, threading, time, random, json, re
+import asyncio, logging, threading, time, random, json, re, os
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
+from pathlib import Path
 from zoneinfo import ZoneInfo
 from eth_account import Account
 import deepx_sdk as dx
@@ -29,6 +30,8 @@ class MachineEngine:
         self.enabled = {s: True for s in SYMBOLS}
         self.range_min = settings.default_min_notional
         self.range_max = settings.default_max_notional
+        self.control_state_path = Path(os.getenv("MACHINE_CONTROL_STATE_FILE", "state/control_state.json"))
+        self._load_control_state()
         self.status: dict[str, dict[str, Any]] = {s: {"state":"starting","last_error":None,"market_id":None} for s in SYMBOLS}
         self.logs: list[dict[str, str]] = []
         self.nonces = NonceAllocator()
@@ -56,6 +59,36 @@ class MachineEngine:
         self.uncertain_orders: dict[str, Any] = {}
         self.reconcile_hold_until: dict[str, float] = {}
         self._weekly_volume_last_fetch = 0.0
+
+    def _load_control_state(self) -> None:
+        """Restore dashboard controls across process restarts; ignore invalid state safely."""
+        try:
+            data = json.loads(self.control_state_path.read_text(encoding="utf-8"))
+            saved_pairs = data.get("pairs", {})
+            if isinstance(saved_pairs, dict):
+                for symbol in SYMBOLS:
+                    if isinstance(saved_pairs.get(symbol), bool):
+                        self.enabled[symbol] = saved_pairs[symbol]
+            low = int(data.get("range_min", self.range_min))
+            high = int(data.get("range_max", self.range_max))
+            if (low, high) in MANUAL_RANGES:
+                self.range_min, self.range_max = Decimal(low), Decimal(high)
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            log.warning("Ignoring invalid dashboard control state: %s", type(exc).__name__)
+
+    def _save_control_state(self) -> None:
+        """Atomically persist pair switches and selected order range."""
+        self.control_state_path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "pairs": {symbol: bool(self.enabled[symbol]) for symbol in SYMBOLS},
+            "range_min": int(self.range_min),
+            "range_max": int(self.range_max),
+        }
+        temporary = self.control_state_path.with_suffix(self.control_state_path.suffix + ".tmp")
+        temporary.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        temporary.replace(self.control_state_path)
 
     @staticmethod
     def _short_message(message: str, level: str = "ERROR") -> str:
@@ -765,9 +798,11 @@ class MachineEngine:
         symbol = symbol.upper()
         if symbol not in SYMBOLS: raise ValueError("Unknown market")
         self.enabled[symbol] = bool(enabled)
+        self._save_control_state()
         self.add_log("INFO",symbol,"New entries enabled" if enabled else "New entries disabled; exit management remains active.")
 
     async def set_range(self, low: int, high: int) -> None:
         if (low,high) not in MANUAL_RANGES: raise ValueError("Select one of the supported notional ranges")
         self.range_min, self.range_max = Decimal(low), Decimal(high)
-        self.add_log("INFO","CONTROL",f"Notional range set to {low}-{high} USD.")
+        self._save_control_state()
+        self.add_log("INFO","CONTROL",f"Notional range set to {low}-{high} USD; selection saved.")
