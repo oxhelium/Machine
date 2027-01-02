@@ -301,3 +301,24 @@ def test_market_workers_initialize_independently():
     assert completed == {"BTC", "ETH"}
     assert engine.worker_initialized == {"BTC", "ETH"}
     assert engine.startup_reconciled is False
+
+
+def test_startup_reconcile_cancels_only_the_given_market_orders():
+    import asyncio
+    from types import SimpleNamespace
+
+    engine = MachineEngine()
+    canceled = []
+
+    async def fake_positions_orders(symbol, market_id):
+        assert symbol == "BTC"
+        assert market_id == 2
+        return None, [SimpleNamespace(order_id=11), SimpleNamespace(order_id=12)]
+
+    async def fake_cancel(market_id, order_id):
+        canceled.append((market_id, order_id))
+
+    engine._positions_orders = fake_positions_orders
+    engine._cancel_order = fake_cancel
+    asyncio.run(engine._startup_reconcile_symbol("BTC", 2))
+    assert canceled == [(2, 11), (2, 12)]
