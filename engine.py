@@ -56,6 +56,7 @@ class MachineEngine:
         # A short-lived shared snapshot avoids eight duplicate account-wide order reads.
         self._active_orders_cache: list[Any] = []
         self._active_orders_cache_at = 0.0
+        self._active_orders_cache_version = 0
         self._active_orders_cache_lock = asyncio.Lock()
         self.worker_initialized: set[str] = set()
         # Keep transaction tickets whose outcome is uncertain; never duplicate-submit.
@@ -512,15 +513,21 @@ class MachineEngine:
         async with self._active_orders_cache_lock:
             if time.monotonic() - self._active_orders_cache_at <= 0.15:
                 return list(self._active_orders_cache)
-            orders = await asyncio.to_thread(
-                self.sync_clients[symbol].perp_market.user_active_orders,
-                user=settings.subaccount,
-            )
+            while True:
+                version = self._active_orders_cache_version
+                orders = await asyncio.to_thread(
+                    self.sync_clients[symbol].perp_market.user_active_orders,
+                    user=settings.subaccount,
+                )
+                # Do not publish a snapshot that became stale while the RPC was in flight.
+                if version == self._active_orders_cache_version:
+                    break
             self._active_orders_cache = list(orders)
             self._active_orders_cache_at = time.monotonic()
             return list(self._active_orders_cache)
 
     def _invalidate_active_orders_snapshot(self) -> None:
+        self._active_orders_cache_version += 1
         self._active_orders_cache_at = 0.0
 
     async def _positions_orders(self, symbol: str, market_id: int):
