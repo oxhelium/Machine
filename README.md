@@ -1,6 +1,6 @@
 # Machine — DeepX automatic market-making workers
 
-The web process starts the DeepX engine automatically from FastAPI lifespan. With valid host secrets, the engine connects, resolves the eight configured perpetual markets, cancels all active perpetual orders in the subaccount, manages existing positions to closure, verifies all eight markets are flat, and then starts new entries. Eight independent workers continue exit management even when a pair is switched OFF.
+The web process starts the DeepX engine automatically from FastAPI lifespan. With valid host secrets, it creates eight independent market workers (BTC, ETH, SOL, DOGE, HYPE, SUI, ZEC, GOLD). Each worker discovers its own market, reads only that market's position/orders, and manages its own entry and exit state. One market's unavailable metadata, position, order, or transaction does not create a portfolio-wide flat-position gate or stop the other market workers. Existing positions on managed markets are handled by their own workers; unrelated markets are not globally canceled.
 
 **Automatic live execution is enabled by default** (`ENABLE_LIVE_TRADING=true`). The default network remains DeepX testnet. Set runtime secrets in the host's secret manager; never commit private keys. Set `NET` and `SUBSTRATE_WS` explicitly if choosing another network.
 
@@ -10,7 +10,7 @@ The web process starts the DeepX engine automatically from FastAPI lifespan. Wit
 - Entries and modifications are kept within three ticks of the latest mark; initial target is two ticks away. Position exits use the actual current position quantity and a reduce-only order.
 - Partial entry: cancel remaining same-side entry quantity after a position is detected; close the actual live position size. Partial close: re-read the actual position and atomically modify the remaining close order.
 - Atomic modification uses the pinned SDK's synchronous `ChainClient.perp_market.modify_order`; placement/cancellation use the async client.
-- Startup clears all active perp orders in the account before any fresh entries. It then closes positions on the eight configured markets and does not start entries until those markets are verified flat.
+- Each market worker independently reconciles its own existing position and orders before deciding its next action. A position on BTC does not block an independent ETH, SOL, DOGE, HYPE, SUI, ZEC, or GOLD worker. The SDK exposes account-wide active orders, so workers share a very short-lived read snapshot to avoid duplicate RPC calls; order mutations invalidate that snapshot. Uncertain transactions remain protected from duplicate submission until individually reconciled.
 
 ## Dashboard controls
 - High-equity notional choices: $1,000–$1,200, $1,200–$1,250, $1,250–$1,500, $1,500–$2,000, $2,000–$2,500, $2,500–$3,000, $3,000–$3,500, $3,500–$4,000, $4,000–$4,500, $4,500–$5,000, and $5,000–$6,000.
@@ -46,7 +46,7 @@ The repository is host-independent: `Dockerfile` is the primary deployment forma
 The `/healthz` endpoint is a process-liveness check, not proof that DeepX is connected or trading is safe. The app retries DeepX connection failures with 1–30 second backoff, but cannot restart a machine after a host-level outage. Configure the host's restart policy; no app can guarantee recovery within exactly three seconds because scheduling, image startup, network readiness and provider outages are outside its control. Never put a private key in Git, Docker build arguments, or frontend code.
 
 ### Startup recovery
-On every process start or reconnect, all active perpetual orders in the subaccount are canceled. Existing positions on the eight configured markets are managed with reduce-only exit orders using actual position quantities. New entries remain blocked until all eight markets are confirmed flat. If market discovery, account equity, or a chain operation fails, workers retry; missing equity blocks new entries but does not disable exit management.
+On every process start or reconnect, each worker independently discovers its own market and reads that market's current position and orders. Existing positions are managed with reduce-only exit orders using actual position quantities; existing entry orders are adjusted or canceled by that same market worker. There is no cross-market flat check. A market discovery or chain-operation failure is isolated to that worker, which retries independently; the other workers continue. Missing equity blocks new entries but does not disable exit management. Error backoff is per worker and is used only after a failed cycle; successful cycles have no added sleep timer.
 
 ## Configuration
 See [`.env.example`](.env.example). Private keys belong only in the local ignored `.env` file or a secret manager. Do not paste secrets into GitHub, chat, logs, or dashboard HTML.
